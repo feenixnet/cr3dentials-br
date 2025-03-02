@@ -11,6 +11,7 @@ import { ValidationPipe } from '@nestjs/common';
 import fastifyHelmet from '@fastify/helmet';
 
 async function bootstrap() {
+  const PORT = process.env.PORT ?? 3000;
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter(),
@@ -46,7 +47,8 @@ async function bootstrap() {
     }),
   );
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(PORT);
+  console.log(`Server is running on port ${PORT}`);
 }
 bootstrap().catch((err) => {
   console.error(err);

@@ -1,5 +1,6 @@
 export interface GenerateConfigDto {
-  providerId: string; // Array of provider IDs to include in the request
+  providerId: string;
   contextMessage?: string;
   additionalParams?: Record<string, any>;
+  verificationStepId?: string;
 }

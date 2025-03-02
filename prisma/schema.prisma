@@ -1,0 +1,145 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // You can change to another provider if needed
+  url      = env("DATABASE_URL")
+}
+
+// User models for both Provers and Verifiers
+model User {
+  id                   String                @id
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  walletAddress        String?               @unique
+  email                String?               @unique
+  phoneNumber          String?
+  // For verifier (business) specific fields
+  businessName         String?
+  ein                  String? // Employer Identification Number
+  // Relations
+  verificationSessions VerificationSession[] @relation("UserVerificationSessions")
+  verifierSessions     VerificationSession[] @relation("VerifierSessions")
+  attestations         Attestation[]
+}
+
+model VerificationSession {
+  id            String            @id @default(uuid())
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  status        SessionStatus     @default(PENDING)
+  expiresAt     DateTime
+  // Relations
+  proverId      String
+  prover        User              @relation("UserVerificationSessions", fields: [proverId], references: [id])
+  verifierId    String?
+  verifier      User?             @relation("VerifierSessions", fields: [verifierId], references: [id])
+  // Step 1: Account Verification
+  accountStep   VerificationStep  @relation("AccountVerificationStep", fields: [accountStepId], references: [id], onDelete: Cascade)
+  accountStepId String            @unique
+  // Step 2: Income Verification (optional until created)
+  incomeStep    VerificationStep? @relation("IncomeVerificationStep", fields: [incomeStepId], references: [id], onDelete: SetNull)
+  incomeStepId  String?           @unique
+  // Generated attestations
+  attestations  Attestation[]
+
+  @@index([proverId])
+  @@index([verifierId])
+  @@index([status])
+}
+
+enum SessionStatus {
+  PENDING
+  ACCOUNT_VERIFIED
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+// Individual verification step
+model VerificationStep {
+  id                  String                 @id @default(uuid())
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  stepType            VerificationStepType
+  status              VerificationStepStatus @default(PENDING)
+  // Reclaim Protocol specific data
+  reclaimUrl          String?
+  reclaimCallback     String?
+  callbackData        Json? // Store the callback data for reference
+  // Relations
+  session             VerificationSession?   @relation("AccountVerificationStep")
+  parameters          Json?
+  proofData           Json?
+  VerificationSession VerificationSession?
+}
+
+enum VerificationStepType {
+  ACCOUNT
+  INCOME
+}
+
+enum VerificationStepStatus {
+  PENDING
+  INITIATED
+  IN_PROGRESS
+  VERIFIED
+  FAILED
+  EXPIRED
+}
+
+enum ProofType {
+  ACCOUNT
+  INCOME
+}
+
+// EAS Attestation model to store references to on-chain attestations
+model Attestation {
+  id               Int             @id @default(autoincrement())
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  uid              String          @unique // EAS attestation UID
+  schemaId         String // EAS schema ID
+  attesterAddress  String // Address of the attester
+  recipientAddress String? // Address of the recipient (if any)
+  refUID           String? // Reference to another attestation UID (if any)
+  revoked          Boolean         @default(false)
+  attestationType  AttestationType
+  onChain          Boolean         @default(true)
+  // IPFS CID for off-chain data if applicable
+  offChainCID      String?
+  // For on-chain data storage
+  dataJson         Json?
+
+  // Relations
+  userId                String
+  user                  User                 @relation(fields: [userId], references: [id])
+  VerificationSession   VerificationSession? @relation(fields: [verificationSessionId], references: [id])
+  verificationSessionId String?
+
+  @@index([userId])
+  @@index([uid])
+  @@index([schemaId])
+}
+
+enum AttestationType {
+  ACCOUNT_CREATION
+  INCOME_VERIFICATION
+  ACCOUNT_PROOF
+}
+
+// Store Reclaim Protocol callback results
+model ReclaimCallback {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  sessionId    String
+  status       String
+  callbackData Json
+
+  @@index([sessionId])
+}

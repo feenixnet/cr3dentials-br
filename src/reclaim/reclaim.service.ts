@@ -7,19 +7,24 @@ import { ReclaimProofRequest, verifyProof } from '@reclaimprotocol/js-sdk';
 import { ReclaimConfig, ProviderConfig } from './reclaim.config';
 import { GenerateConfigDto } from './dto/generate-config';
 import { GenerateConfigResponse } from './reclaim.interface';
+import { PrismaCacheProxy, ProxyMethods } from '../prisma-proxy/prisma.proxy';
 
 @Injectable()
 export class ReclaimService {
   private providerMap: Map<string, ProviderConfig>;
+  private verificationStepProxy: ProxyMethods<'verificationStep'>;
 
   constructor(
     @Inject('RECLAIM_CONFIG')
     private readonly config: ReclaimConfig,
+    private cacheProxy: PrismaCacheProxy,
   ) {
     // Create a map of provider configurations for easy lookup
     this.providerMap = new Map(
       config.providers.map((provider) => [provider.providerId, provider]),
     );
+    this.verificationStepProxy =
+      this.cacheProxy.createProxy('verificationStep');
   }
 
   async generateConfig(
@@ -27,6 +32,20 @@ export class ReclaimService {
   ): Promise<GenerateConfigResponse> {
     try {
       // Get provider configuration using the provider name
+
+      const existingVerificationStep =
+        await this.verificationStepProxy.findFirst({
+          where: {
+            id: dto.verificationStepId,
+          },
+        });
+
+      if (!existingVerificationStep) {
+        throw new NotFoundException(
+          `Verification step ${dto.verificationStepId} not found`,
+        );
+      }
+
       const providerConfig = this.providerMap.get(dto.providerId);
       if (!providerConfig) {
         throw new NotFoundException(`Provider ${dto.providerId} not found`);
@@ -39,22 +58,11 @@ export class ReclaimService {
         providerConfig.providerId,
       );
 
-      reclaimProofRequest.setAppCallbackUrl(this.config.callbackUrl);
-
-      if (dto.contextMessage) {
-        // reclaimProofRequest.addContext({
-        //   message: dto.contextMessage,
-        // });
-      }
+      reclaimProofRequest.setAppCallbackUrl(dto.additionalParams?.callbackUrl);
 
       // Add provider-specific parameters from our configuration
       if (providerConfig.additionalParams) {
         reclaimProofRequest.setParams(providerConfig.additionalParams);
-      }
-
-      // Add request-specific parameters if provided
-      if (dto.additionalParams) {
-        reclaimProofRequest.setParams(dto.additionalParams);
       }
 
       const reclaimProofRequestConfig = reclaimProofRequest.toJsonString();

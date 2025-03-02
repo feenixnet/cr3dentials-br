@@ -1,10 +1,15 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { ReclaimModule } from './reclaim/reclaim.module';
 import { ConfigModule } from '@nestjs/config';
 import { validate } from 'class-validator';
 import { reclaimConfig } from './config/reclaim.config';
+import { PrivyModule } from './privy/privy.module';
+import { PrismaModule } from 'nestjs-prisma';
+import { UserModule } from './user/user.module';
+import { CacheModule } from './cache/cache.module';
+import { VerificationSessionModule } from './verification-session/verification-session.module';
+import { APP_GUARD } from '@nestjs/core';
+import { PrivyAuthGuard } from './privy/privy-auth.guard';
+import { PrismaProxyModule } from './prisma-proxy/prisma.module';
 
 @Module({
   imports: [
@@ -13,14 +18,21 @@ import { reclaimConfig } from './config/reclaim.config';
       load: [reclaimConfig],
       isGlobal: true,
     }),
-    ReclaimModule.register({
-      appId: process.env.RECLAIM_APP_ID!,
-      appSecret: process.env.RECLAIM_APP_SECRET!,
-      providers: reclaimConfig().providers,
-      callbackUrl: process.env.RECLAIM_CALLBACK_URL!,
+    PrivyModule,
+    PrismaModule.forRoot({
+      isGlobal: true,
     }),
+    UserModule,
+    CacheModule,
+    PrismaModule,
+    PrismaProxyModule,
+    VerificationSessionModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: PrivyAuthGuard,
+    },
+  ],
 })
 export class AppModule {}

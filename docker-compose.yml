@@ -1,27 +1,29 @@
+version: '3.8'
 services:
-  api:
+  nest-api:
     build:
       context: .
       dockerfile: Dockerfile
+    container_name: nest-api
+    restart: always
     ports:
-      - '${PORT:-3000}:3000'
-    environment:
-      - NODE_ENV=${NODE_ENV:-production}
-      - PORT=${PORT:-3000}
-      - RECLAIM_APP_ID=${RECLAIM_APP_ID}
-      - RECLAIM_APP_SECRET=${RECLAIM_APP_SECRET}
-      - RECLAIM_CALLBACK_URL=${RECLAIM_CALLBACK_URL}
+      - '3000:3000'
+    depends_on:
+      - nest-postgres
     env_file:
       - .env
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'bun',
-          '--eval',
-          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1))",
-        ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    restart: unless-stopped
+
+  nest-postgres:
+    image: postgres:14
+    container_name: nest-postgres
+    restart: always
+    ports:
+      - '5432:5432'
+    env_file:
+      - .env
+    volumes:
+      - nest-postgres:/var/lib/postgresql/data
+
+volumes:
+  nest-postgres:
+    name: nest-postgres-db
