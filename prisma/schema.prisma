@@ -10,11 +10,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// User models for both Provers and Verifiers
+// User models for both Requesters and Verifiers
 model User {
   id                   String                @id
   createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
+  updatedAt            DateTime              @default(now()) @updatedAt
   walletAddress        String?               @unique
   email                String?               @unique
   phoneNumber          String?
@@ -25,62 +25,89 @@ model User {
   verificationSessions VerificationSession[] @relation("UserVerificationSessions")
   verifierSessions     VerificationSession[] @relation("VerifierSessions")
   attestations         Attestation[]
+
+  @@index([walletAddress])
+  @@index([email])
+  @@index([phoneNumber])
 }
 
 model VerificationSession {
-  id            String            @id @default(uuid())
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-  status        SessionStatus     @default(PENDING)
-  expiresAt     DateTime
-  // Relations
-  proverId      String
-  prover        User              @relation("UserVerificationSessions", fields: [proverId], references: [id])
-  verifierId    String?
-  verifier      User?             @relation("VerifierSessions", fields: [verifierId], references: [id])
-  // Step 1: Account Verification
-  accountStep   VerificationStep  @relation("AccountVerificationStep", fields: [accountStepId], references: [id], onDelete: Cascade)
-  accountStepId String            @unique
-  // Step 2: Income Verification (optional until created)
-  incomeStep    VerificationStep? @relation("IncomeVerificationStep", fields: [incomeStepId], references: [id], onDelete: SetNull)
-  incomeStepId  String?           @unique
-  // Generated attestations
-  attestations  Attestation[]
+  id          String        @id @default(uuid())
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @default(now()) @updatedAt
+  expiresAt   DateTime
+  status      SessionStatus @default(PENDING)
+  title       String?
+  description String?
+  requesterId String
+  requester   User          @relation("UserVerificationSessions", fields: [requesterId], references: [id])
+  verifierId  String?
+  verifier    User?         @relation("VerifierSessions", fields: [verifierId], references: [id])
 
-  @@index([proverId])
-  @@index([verifierId])
+  requirements Json?
+  metadata     Json?
+
+  // Generated attestations
+  attestations                  Attestation[]
+  verificationSteps             VerificationStep[]
+  VerificationSessionStatusLine VerificationSessionStatusLine[]
+
   @@index([status])
 }
 
 enum SessionStatus {
   PENDING
-  ACCOUNT_VERIFIED
+  PROCESSING
   COMPLETED
+  REVIEWING
   FAILED
   EXPIRED
 }
 
+// Status line model for tracking verification session status changes
+model VerificationSessionStatusLine {
+  id                    String              @id @default(uuid())
+  createdAt             DateTime            @default(now())
+  reason                String?
+  metadata              Json?
+  verificationSessionId String
+  verificationSession   VerificationSession @relation(fields: [verificationSessionId], references: [id])
+  verificationStepId    String?
+  verificationStep      VerificationStep?   @relation(fields: [verificationStepId], references: [id])
+
+  @@index([verificationSessionId])
+  @@index([createdAt])
+}
+
 // Individual verification step
 model VerificationStep {
-  id                  String                 @id @default(uuid())
-  createdAt           DateTime               @default(now())
-  updatedAt           DateTime               @updatedAt
-  stepType            VerificationStepType
-  status              VerificationStepStatus @default(PENDING)
-  // Reclaim Protocol specific data
-  reclaimUrl          String?
-  reclaimCallback     String?
-  callbackData        Json? // Store the callback data for reference
-  // Relations
-  session             VerificationSession?   @relation("AccountVerificationStep")
-  parameters          Json?
-  proofData           Json?
-  VerificationSession VerificationSession?
+  id         String                 @id @default(uuid())
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @default(now()) @updatedAt
+  stepType   VerificationStepType
+  status     VerificationStepStatus @default(PENDING)
+  order      Int                    @default(0) // Order of execution within a session
+  isRequired Boolean                @default(true)
+
+  reclaimUrl      String?
+  reclaimCallback String?
+  callbackData    Json? // Store the callback data for reference
+  expiresAt       DateTime
+
+  parameters                    Json?
+  proofData                     Json?
+  verificationSessionId         String
+  verificationSession           VerificationSession?            @relation(fields: [verificationSessionId], references: [id])
+  VerificationSessionStatusLine VerificationSessionStatusLine[]
+
+  @@index([verificationSessionId])
+  @@index([status])
+  @@index([expiresAt])
 }
 
 enum VerificationStepType {
-  ACCOUNT
-  INCOME
+  BANK_ACCOUNT_OWNERSHIP
+  BANK_INCOME
 }
 
 enum VerificationStepStatus {
@@ -101,7 +128,7 @@ enum ProofType {
 model Attestation {
   id               Int             @id @default(autoincrement())
   createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  updatedAt        DateTime        @default(now()) @updatedAt
   uid              String          @unique // EAS attestation UID
   schemaId         String // EAS schema ID
   attesterAddress  String // Address of the attester
@@ -136,7 +163,7 @@ enum AttestationType {
 model ReclaimCallback {
   id           String   @id @default(uuid())
   createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  updatedAt    DateTime @default(now()) @updatedAt
   sessionId    String
   status       String
   callbackData Json

@@ -21,7 +21,10 @@ export class ReclaimService {
   ) {
     // Create a map of provider configurations for easy lookup
     this.providerMap = new Map(
-      config.providers.map((provider) => [provider.providerId, provider]),
+      Object.entries(config.providers).map(([providerId, provider]) => [
+        providerId,
+        provider,
+      ]),
     );
     this.verificationStepProxy =
       this.cacheProxy.createProxy('verificationStep');
@@ -58,7 +61,10 @@ export class ReclaimService {
         providerConfig.providerId,
       );
 
-      reclaimProofRequest.setAppCallbackUrl(dto.additionalParams?.callbackUrl);
+      reclaimProofRequest.setAppCallbackUrl(
+        dto.additionalParams?.callbackUrl,
+        true,
+      );
 
       // Add provider-specific parameters from our configuration
       if (providerConfig.additionalParams) {

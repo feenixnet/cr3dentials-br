@@ -1,24 +1,37 @@
-FROM node:16 AS builder
+FROM node:22 AS base
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
+SHELL ["/bin/bash", "-c"]
 
-# Create app directory
-WORKDIR /app
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends git cmake clang libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
 
-# A wildcard is used to ensure both package.json AND package-lock.json are copied
-COPY package*.json ./
+WORKDIR /usr/app
+
+COPY package.json pnpm-lock.yaml ./
 COPY prisma ./prisma/
 
-# Install app dependencies
-RUN npm install
-
+FROM base AS build
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN npx prisma generate
 COPY . .
+RUN pnpm run build
 
-RUN npm run build
+FROM node:22 AS runner
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+RUN corepack enable
 
-FROM node:16
+WORKDIR /usr/app
 
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/dist ./dist
+COPY --from=build /usr/app/node_modules ./node_modules
+COPY --from=build /usr/app/dist ./dist
+COPY --from=build /usr/app/package.json ./package.json
+COPY --from=build /usr/app/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=build /usr/app/prisma ./prisma
 
-EXPOSE 3000
-CMD [ "npm", "run", "start:prod" ]
+RUN npx prisma generate
+
+CMD [ "pnpm", "start:prod" ]

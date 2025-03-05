@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-return */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { CacheService } from '../cache/cache.service';
 import { PrismaClient } from '@prisma/client';
 import { CacheKeyService } from './cache-key.service';
@@ -147,6 +147,7 @@ export class PrismaCacheProxy {
 
       const cached = await this.cacheService.get(cacheKey);
       if (cached) {
+        Logger.log(`Cache hit for ${cacheKey}`);
         return cached as Awaited<
           ReturnType<DelegateMethodType<GetDelegate<T>, M>>
         >;

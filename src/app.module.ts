@@ -10,7 +10,7 @@ import { VerificationSessionModule } from './verification-session/verification-s
 import { APP_GUARD } from '@nestjs/core';
 import { PrivyAuthGuard } from './privy/privy-auth.guard';
 import { PrismaProxyModule } from './prisma-proxy/prisma.module';
-
+import { HealthModule } from './health/health.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -27,6 +27,7 @@ import { PrismaProxyModule } from './prisma-proxy/prisma.module';
     PrismaModule,
     PrismaProxyModule,
     VerificationSessionModule,
+    HealthModule,
   ],
   providers: [
     {

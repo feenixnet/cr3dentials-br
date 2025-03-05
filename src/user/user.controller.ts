@@ -8,6 +8,7 @@ import {
   Delete,
   UseGuards,
   Req,
+  Query,
 } from '@nestjs/common';
 import { UserService } from './user.service';
 import { PrivyAuthGuard } from '../privy/privy-auth.guard';
@@ -19,7 +20,11 @@ export class UserController {
   @Get('/me')
   @UseGuards(PrivyAuthGuard)
   findMe(@Req() req) {
-    console.log(req.user);
     return this.userService.findMe(req.user.id);
+  }
+
+  @Get('/find/prover')
+  findProver(@Query() query: { search: string }, @Req() req) {
+    return this.userService.findProver(req.user.id, query.search);
   }
 }

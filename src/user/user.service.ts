@@ -20,4 +20,20 @@ export class UserService {
     }
     return user;
   }
+
+  async findProver(userId: string, search: string) {
+    const users = await this.userProxy.findMany({
+      where: {
+        OR: [
+          { walletAddress: { contains: search, mode: 'insensitive' } },
+          { email: { contains: search, mode: 'insensitive' } },
+          { phoneNumber: { contains: search, mode: 'insensitive' } },
+        ],
+        NOT: {
+          id: userId,
+        },
+      },
+    });
+    return users;
+  }
 }

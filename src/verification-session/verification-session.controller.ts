@@ -22,7 +22,7 @@ import { VerificationService } from './verification-session.service';
 import { PrivyAuthGuard } from '../privy/privy-auth.guard';
 import { Public } from '../privy/privy.decorators';
 import { SessionStatus, VerificationStepType } from '@prisma/client';
-
+import { CreateIncomeVerificationSessionDto } from './dto/create-income-verification-session.dto';
 @Controller('verification')
 @UseGuards(PrivyAuthGuard)
 export class VerificationController {
@@ -30,30 +30,29 @@ export class VerificationController {
 
   constructor(private readonly verificationService: VerificationService) {}
 
-  @Post('sessions')
+  @Post('sessions/income')
   async createSession(
     @Request() req,
     @Body()
     body: {
-      verifierId?: string;
-      minMonthlyIncome?: number;
-      requiredMonths?: number;
+      verifierId: string;
+      params: CreateIncomeVerificationSessionDto;
     },
   ) {
     try {
       // Get current user ID from Privy auth context
-      const proverId = req.user.id;
+      const requesterId = req.user.id;
 
       // Create verification session
       const session = await this.verificationService.createVerificationSession(
-        proverId,
+        requesterId,
         body.verifierId,
-        body.minMonthlyIncome,
-        body.requiredMonths,
+        body.params,
       );
 
       return {
         success: true,
+        message: 'Verification session created successfully',
         data: session,
       };
     } catch (error) {
@@ -71,37 +70,32 @@ export class VerificationController {
       const session = await this.verificationService.getSessionById(sessionId);
 
       const userId = req.user.id;
-      if (session.proverId !== userId && session.verifierId !== userId) {
+      if (session.requesterId !== userId && session.verifierId !== userId) {
         throw new NotFoundException('Session not found');
       }
 
-      return {
-        success: true,
-        data: session,
-      };
+      return session;
     } catch (error) {
       this.logger.error(`Failed to get session: ${error.message}`, error.stack);
       throw error;
     }
   }
 
-  @Get('sessions')
-  async getSessions(@Request() req, @Query('status') status?: SessionStatus) {
+  @Get('requester/sessions')
+  async getSessionsRequester(
+    @Request() req,
+    @Query('status') status?: SessionStatus,
+  ) {
     try {
       const userId = req.user.id;
 
       // Check both prover and verifier sessions
       const proverSessions =
-        await this.verificationService.getSessionsByProverId(userId, status);
-      const verifierSessions =
-        await this.verificationService.getSessionsByVerifierId(userId, status);
+        await this.verificationService.getSessionsByRequesterId(userId, status);
 
       return {
         success: true,
-        data: {
-          proverSessions,
-          verifierSessions,
-        },
+        proverSessions,
       };
     } catch (error) {
       this.logger.error(
@@ -112,23 +106,63 @@ export class VerificationController {
     }
   }
 
-  @Post('initiate-account-verification/:sessionId')
-  async initiateAccountVerification(
+  @Get('verifier/sessions')
+  async getSessionsVerifier(
     @Request() req,
-    @Param('sessionId') sessionId: string,
+    @Query('status') status?: SessionStatus,
   ) {
     try {
-      // Security check - ensure user owns the session
-      const session = await this.verificationService.getSessionById(sessionId);
-      if (session.proverId !== req.user.id) {
-        throw new NotFoundException('Session not found');
-      }
+      const userId = req.user.id;
 
-      const result =
-        await this.verificationService.initiateAccountVerification(sessionId);
+      const verifierSessions =
+        await this.verificationService.getSessionsByVerifierId(userId, status);
 
       return {
         success: true,
+        verifierSessions,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to get sessions: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
+  }
+
+  @Get('steps/:stepId')
+  async getStep(@Param('stepId') stepId: string) {
+    const step = await this.verificationService.getVerificationStepById(stepId);
+    return step;
+  }
+
+  @Post('initiate-chase-bank-account-verification')
+  async initiateAccountVerification(
+    @Request() req,
+    @Body()
+    body: {
+      stepId: string;
+    },
+  ) {
+    try {
+      // Security check - ensure user owns the session
+      const step = await this.verificationService.getVerificationStepById(
+        body.stepId,
+      );
+      const session = await this.verificationService.getSessionById(
+        step.verificationSessionId,
+      );
+      if (session.verifierId !== req.user.id) {
+        throw new NotFoundException('Session not found');
+      }
+
+      const result = await this.verificationService.initiateAccountVerification(
+        body.stepId,
+      );
+
+      return {
+        success: true,
+        message: 'Bank account verification initiated successfully',
         data: result,
       };
     } catch (error) {
@@ -140,24 +174,14 @@ export class VerificationController {
     }
   }
 
-  @Post('initiate-income-verification/:sessionId')
+  @Post('initiate-income-verification/:stepId')
   async initiateIncomeVerification(
     @Request() req,
-    @Param('sessionId') sessionId: string,
-    @Body() body: { minMonthlyIncome?: number; requiredMonths?: number },
+    @Param('stepId') stepId: string,
   ) {
     try {
-      // Security check - ensure user owns the session
-      const session = await this.verificationService.getSessionById(sessionId);
-      if (session.proverId !== req.user.id) {
-        throw new NotFoundException('Session not found');
-      }
-
-      const result = await this.verificationService.initiateIncomeVerification(
-        sessionId,
-        body.minMonthlyIncome,
-        body.requiredMonths,
-      );
+      const result =
+        await this.verificationService.initiateIncomeVerification(stepId);
 
       return {
         success: true,
@@ -184,14 +208,14 @@ export class VerificationController {
       const step =
         await this.verificationService.getVerificationStepById(stepId);
 
-      if (step.stepType === VerificationStepType.ACCOUNT) {
+      if (step.stepType === VerificationStepType.BANK_ACCOUNT_OWNERSHIP) {
         const result =
           await this.verificationService.processAccountVerificationCallback(
             stepId,
             callbackData,
           );
         return { success: true, data: result };
-      } else if (step.stepType === VerificationStepType.INCOME) {
+      } else if (step.stepType === VerificationStepType.BANK_INCOME) {
         const result =
           await this.verificationService.processIncomeVerificationCallback(
             stepId,

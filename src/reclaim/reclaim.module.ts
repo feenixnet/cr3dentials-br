@@ -1,6 +1,5 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { ReclaimService } from './reclaim.service';
-import { ReclaimController } from './reclaim.controller';
 import { ReclaimConfig } from './reclaim.config';
 import { PrismaProxyModule } from '../prisma-proxy/prisma.module';
 import { ConfigModule } from '@nestjs/config';
@@ -22,7 +21,7 @@ export class ReclaimModule {
         ReclaimService,
       ],
       imports: [PrismaProxyModule, ConfigModule],
-      controllers: [ReclaimController],
+      controllers: [],
       exports: [ReclaimService],
     };
   }

@@ -8,37 +8,23 @@ export interface ReclaimProviderConfig {
 export interface ReclaimEnvironmentConfig {
   appId: string;
   appSecret: string;
-  callbackUrl: string;
-  providers: ReclaimProviderConfig[];
+  providers: Record<string, ReclaimProviderConfig>;
 }
 
 // Example provider configurations
 const PROVIDER_CONFIGS: Record<string, ReclaimProviderConfig> = {
-  'google-login': {
-    providerId: 'google-login',
+  'chase-bank-account': {
+    providerId: 'c847dbbc-b76a-4d72-a404-0b332d42ee25',
     additionalParams: {
       // Add Google-specific params if needed
     },
   },
-  'github-login': {
-    providerId: 'github-login',
-    additionalParams: {
-      // Add GitHub-specific params if needed
-    },
-  },
-  'linkedin-login': {
-    providerId: 'linkedin-login',
-    additionalParams: {
-      // Add LinkedIn-specific params if needed
-    },
-  },
 };
-
 export const reclaimConfig = registerAs(
   'reclaim',
   (): ReclaimEnvironmentConfig => {
     // Get provider IDs from environment variable
-    const providerIds = process.env.RECLAIM_PROVIDER_IDS?.split(',') || [];
+    const providerIds = Object.keys(PROVIDER_CONFIGS);
 
     // Validate required environment variables
     if (!process.env.RECLAIM_APP_ID) {
@@ -47,9 +33,7 @@ export const reclaimConfig = registerAs(
     if (!process.env.RECLAIM_APP_SECRET) {
       throw new Error('RECLAIM_APP_SECRET is required');
     }
-    if (!process.env.RECLAIM_CALLBACK_URL) {
-      throw new Error('RECLAIM_CALLBACK_URL is required');
-    }
+
     if (providerIds.length === 0) {
       throw new Error('RECLAIM_PROVIDER_IDS is required');
     }
@@ -64,8 +48,7 @@ export const reclaimConfig = registerAs(
     return {
       appId: process.env.RECLAIM_APP_ID,
       appSecret: process.env.RECLAIM_APP_SECRET,
-      callbackUrl: process.env.RECLAIM_CALLBACK_URL,
-      providers: providerIds.map((id) => PROVIDER_CONFIGS[id]),
+      providers: PROVIDER_CONFIGS,
     };
   },
 );

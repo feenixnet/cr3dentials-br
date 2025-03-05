@@ -28,12 +28,12 @@ async function bootstrap() {
   await app.register(compression);
   await app.register(fastifyHelmet, {});
   // Rate limiting
-  app.use(
-    rateLimit({
-      windowMs: 15 * 60 * 1000, // 15 minutes
-      max: 100, // limit each IP to 100 requests per windowMs
-    }),
-  );
+  // app.use(
+  //   rateLimit({
+  //     windowMs: 15 * 60 * 1000, // 15 minutes
+  //     max: 100, // limit each IP to 100 requests per windowMs
+  //   }),
+  // );
 
   // Body parser with size limits
   app.useBodyParser('json', { bodyLimit: 10000 });

@@ -1,27 +1,26 @@
-import { Controller, Get, Post, Body, HttpStatus } from '@nestjs/common';
-import { ReclaimService } from './reclaim.service';
-import { GenerateConfigDto } from './dto/generate-config';
+// import { Controller, Get, Post, Body, HttpStatus } from '@nestjs/common';
+// import { ReclaimService } from './reclaim.service';
 
-@Controller('reclaim')
-export class ReclaimController {
-  constructor(private readonly reclaimService: ReclaimService) {}
+// @Controller('reclaim')
+// export class ReclaimController {
+//   constructor(private readonly reclaimService: ReclaimService) {}
 
-  @Post('generate-config')
-  async generateConfig(@Body() dto: GenerateConfigDto) {
-    return this.reclaimService.generateConfig(dto);
-  }
+//   @Post('generate-config')
+//   async generateConfig(@Body() dto: GenerateConfigDto) {
+//     return this.reclaimService.generateConfig(dto);
+//   }
 
-  @Post('receive-proofs')
-  async receiveProofs(@Body() body: string) {
-    const proofs = await this.reclaimService.receiveProofs(body);
-    return {
-      status: HttpStatus.OK,
-      proofs,
-    };
-  }
+//   @Post('receive-proofs')
+//   async receiveProofs(@Body() body: string) {
+//     const proofs = await this.reclaimService.receiveProofs(body);
+//     return {
+//       status: HttpStatus.OK,
+//       proofs,
+//     };
+//   }
 
-  @Get('providers')
-  getProviders() {
-    return this.reclaimService.getProviders();
-  }
-}
+//   @Get('providers')
+//   getProviders() {
+//     return this.reclaimService.getProviders();
+//   }
+// }

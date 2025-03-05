@@ -6,5 +6,5 @@ export interface ProviderConfig {
 export interface ReclaimConfig {
   appId: string;
   appSecret: string;
-  providers: ProviderConfig[];
+  providers: Record<string, ProviderConfig>;
 }
