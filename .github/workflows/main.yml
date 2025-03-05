@@ -19,6 +19,6 @@ jobs:
           port: 22
           script: |
             cd /root/cr3dentials-backend/
-            git pull origin master 
+            git pull origin main 
             docker compose up -d --build --remove-orphans --scale api=3
             docker image prune -f
