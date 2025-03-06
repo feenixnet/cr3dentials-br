@@ -32,15 +32,10 @@ async function bootstrap() {
     timeWindow: '1m',
   });
 
-  // Rate limiting
-  // app.use(
-  //   rateLimit({
-  //     windowMs: 15 * 60 * 1000, // 15 minutes
-  //     max: 100, // limit each IP to 100 requests per windowMs
-  //   }),
-  // );
-
-  // Request validation
+  app.enableCors({
+    origin: ['http://localhost:3000', 'https://app.cr3dentials.xyz/'],
+    credentials: true,
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
