@@ -17,13 +17,6 @@ async function bootstrap() {
     new FastifyAdapter(),
   );
 
-  // Enable CORS
-  app.enableCors({
-    origin: true,
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-    credentials: true,
-  });
-
   await app.register(fastifyCookie);
   await app.register(compression, { global: true });
   await app.register(fastifyHelmet, {});

@@ -29,11 +29,6 @@ import { HealthModule } from './health/health.module';
     VerificationSessionModule,
     HealthModule,
   ],
-  providers: [
-    {
-      provide: APP_GUARD,
-      useClass: PrivyAuthGuard,
-    },
-  ],
+  providers: [],
 })
 export class AppModule {}
