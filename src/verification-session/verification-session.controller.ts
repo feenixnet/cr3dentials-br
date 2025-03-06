@@ -17,12 +17,14 @@ import {
   Request,
   HttpStatus,
   HttpCode,
+  Header,
 } from '@nestjs/common';
 import { VerificationService } from './verification-session.service';
 import { PrivyAuthGuard } from '../privy/privy-auth.guard';
 import { Public } from '../privy/privy.decorators';
 import { SessionStatus, VerificationStepType } from '@prisma/client';
 import { CreateIncomeVerificationSessionDto } from './dto/create-income-verification-session.dto';
+import { Proof, verifyProof } from '@reclaimprotocol/js-sdk';
 @Controller('verification')
 @UseGuards(PrivyAuthGuard)
 export class VerificationController {
@@ -136,8 +138,8 @@ export class VerificationController {
     return step;
   }
 
-  @Post('initiate-chase-bank-account-verification')
-  async initiateAccountVerification(
+  @Post('initiate-chase-verification')
+  async initiateChaseVerification(
     @Request() req,
     @Body()
     body: {
@@ -155,10 +157,16 @@ export class VerificationController {
       if (session.verifierId !== req.user.id) {
         throw new NotFoundException('Session not found');
       }
-
-      const result = await this.verificationService.initiateAccountVerification(
-        body.stepId,
-      );
+      let result;
+      if (step.stepType === VerificationStepType.BANK_ACCOUNT_OWNERSHIP) {
+        result = await this.verificationService.initiateAccountVerification(
+          body.stepId,
+        );
+      } else if (step.stepType === VerificationStepType.BANK_INCOME) {
+        result = await this.verificationService.initiateIncomeVerification(
+          body.stepId,
+        );
+      }
 
       return {
         success: true,
@@ -174,17 +182,33 @@ export class VerificationController {
     }
   }
 
-  @Post('initiate-income-verification/:stepId')
-  async initiateIncomeVerification(
+  @Post('submit-chase-verification')
+  async submitChaseVerification(
     @Request() req,
-    @Param('stepId') stepId: string,
+    @Body()
+    body: {
+      sessionId: string;
+    },
   ) {
     try {
-      const result =
-        await this.verificationService.initiateIncomeVerification(stepId);
+      const session = await this.verificationService.getSessionById(
+        body.sessionId,
+      );
+      if (session.verifierId !== req.user.id) {
+        throw new NotFoundException('Session not found');
+      }
+
+      if (session.status === SessionStatus.REVIEWING) {
+        throw new BadRequestException('Session is already in reviewing status');
+      }
+
+      const result = await this.verificationService.onSubmitChaseVerification(
+        body.sessionId,
+      );
 
       return {
         success: true,
+        message: 'Chase verification submitted successfully',
         data: result,
       };
     } catch (error) {
@@ -197,36 +221,16 @@ export class VerificationController {
   }
 
   @Public()
-  @Post('callback/:stepId')
   @HttpCode(HttpStatus.OK)
-  async handleCallback(
-    @Param('stepId') stepId: string,
-    @Body() callbackData: any,
-  ) {
+  @Post('callback/:stepId')
+  async handleCallback(@Param('stepId') stepId: string, @Body() proof: Object) {
     try {
-      // First, get the step to determine the type
-      const step =
-        await this.verificationService.getVerificationStepById(stepId);
-
-      if (step.stepType === VerificationStepType.BANK_ACCOUNT_OWNERSHIP) {
-        const result =
-          await this.verificationService.processAccountVerificationCallback(
-            stepId,
-            callbackData,
-          );
-        return { success: true, data: result };
-      } else if (step.stepType === VerificationStepType.BANK_INCOME) {
-        const result =
-          await this.verificationService.processIncomeVerificationCallback(
-            stepId,
-            callbackData,
-          );
-        return { success: true, data: result };
-      } else {
-        throw new BadRequestException(
-          `Unsupported step type: ${step.stepType}`,
+      const result =
+        await this.verificationService.processIncomeVerificationCallback(
+          stepId,
+          proof,
         );
-      }
+      return { success: true, data: result };
     } catch (error) {
       this.logger.error(
         `Failed to process callback: ${error.message}`,

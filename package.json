@@ -28,7 +28,9 @@
   "dependencies": {
     "@fastify/compress": "^8.0.1",
     "@fastify/cookie": "^11.0.2",
+    "@fastify/formbody": "^8.0.2",
     "@fastify/helmet": "^13.0.1",
+    "@fastify/rate-limit": "^10.2.2",
     "@keyv/redis": "^4.2.0",
     "@nestjs/common": "^11.0.10",
     "@nestjs/config": "^4.0.0",

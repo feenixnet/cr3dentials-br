@@ -14,7 +14,13 @@ export interface ReclaimEnvironmentConfig {
 // Example provider configurations
 const PROVIDER_CONFIGS: Record<string, ReclaimProviderConfig> = {
   'chase-bank-account': {
-    providerId: 'c847dbbc-b76a-4d72-a404-0b332d42ee25',
+    providerId: '20d7ecdf-b8a6-4c53-879a-732c008ead0d',
+    additionalParams: {
+      // Add Google-specific params if needed
+    },
+  },
+  'chase-income': {
+    providerId: 'f8467b1e-ca81-48c1-8f70-1be517e8590a',
     additionalParams: {
       // Add Google-specific params if needed
     },

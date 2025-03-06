@@ -22,7 +22,7 @@ import { PrismaService } from 'nestjs-prisma';
 import { CacheService } from '../cache/cache.service';
 import { PrismaCacheProxy, ProxyMethods } from '../prisma-proxy/prisma.proxy';
 import { CreateIncomeVerificationSessionDto } from './dto/create-income-verification-session.dto';
-import { ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
+import { Proof, ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
 
 @Injectable()
 export class VerificationService {
@@ -256,7 +256,7 @@ export class VerificationService {
       }
 
       // Generate Reclaim URL for account verification
-      const callbackUrl = `${process.env.APP_URL}/api/verification/callback/${step.id}`;
+      const callbackUrl = `${process.env.APP_URL}/verification/callback/${step.id}`;
 
       // Use reclaim service to generate request config
       const reclaimConfig = await this.reclaimService.generateConfig({
@@ -268,11 +268,9 @@ export class VerificationService {
         },
         verificationStepId: stepId,
       });
-      const reclaimProofRequest = await ReclaimProofRequest.fromJsonString(
-        reclaimConfig.reclaimProofRequestConfig,
-      );
+      const reclaimProofRequest =
+        await ReclaimProofRequest.fromJsonString(reclaimConfig);
       const requestUrl = await reclaimProofRequest.getRequestUrl();
-
       // Update the verification step
       const updatedStep = await this.verificationStepProxy.update({
         where: { id: stepId },
@@ -296,7 +294,10 @@ export class VerificationService {
   /**
    * Process account verification callback with lock to prevent duplicate processing
    */
-  async processAccountVerificationCallback(stepId: string, callbackData: any) {
+  async processAccountVerificationCallback(
+    stepId: string,
+    proofCallbackData: Object,
+  ) {
     const lockKey = `${this.CALLBACK_PROCESS_LOCK}${stepId}`;
 
     // Try to acquire a lock to prevent duplicate processing
@@ -327,51 +328,31 @@ export class VerificationService {
         throw new NotFoundException(`Session not found for step: ${stepId}`);
       }
 
-      // Store callback data
-      await this.prisma.reclaimCallback.create({
-        data: {
-          sessionId: session.id,
-          status: callbackData.status || 'unknown',
-          callbackData,
-        },
-      });
-
-      // Verify the proof with reclaim service
-      let isVerified = false;
+      let proof: Proof;
       try {
-        isVerified = await this.reclaimService.receiveProofs(
-          callbackData.proofData,
-        );
+        proof = await this.reclaimService.receiveProofs(proofCallbackData);
       } catch (error) {
+        await this.verificationStepProxy.update({
+          where: { id: stepId },
+          data: {
+            status: VerificationStepStatus.FAILED,
+            callbackData: JSON.stringify(proofCallbackData),
+            proofData: undefined,
+          },
+        });
         this.logger.error(`Failed to verify reclaim proof: ${error.message}`);
-        isVerified = false;
+        throw error;
       }
 
-      if (isVerified) {
+      if (proof) {
         // Update step status
         await this.verificationStepProxy.update({
           where: { id: stepId },
           data: {
             status: VerificationStepStatus.VERIFIED,
-            callbackData,
-            proofData: callbackData.proofData || null,
+            callbackData: JSON.stringify(proofCallbackData),
+            proofData: JSON.stringify(proof),
           },
-        });
-      } else {
-        // Update step status
-        await this.verificationStepProxy.update({
-          where: { id: stepId },
-          data: {
-            status: VerificationStepStatus.FAILED,
-            callbackData,
-            proofData: callbackData.proofData || null,
-          },
-        });
-
-        // Update session status
-        await this.verificationSessionProxy.update({
-          where: { id: session.id },
-          data: { status: SessionStatus.FAILED },
         });
       }
 
@@ -384,12 +365,10 @@ export class VerificationService {
       await this.cacheManager.del(`${this.STEP_CACHE_KEY}${stepId}`);
 
       return {
-        success: isVerified,
+        success: true,
         sessionId: session.id,
         stepId,
-        status: isVerified
-          ? VerificationStepStatus.VERIFIED
-          : VerificationStepStatus.FAILED,
+        status: VerificationStepStatus.VERIFIED,
       };
     } catch (error) {
       this.logger.error(
@@ -409,234 +388,214 @@ export class VerificationService {
   async initiateIncomeVerification(stepId: string) {
     try {
       const step = await this.getVerificationStepById(stepId);
-
-      const session = await this.getSessionById(step.verificationSessionId);
-
-      // Find all steps for this session and sort by order
-      const allSteps = (
-        (session as any).verificationSteps as VerificationStep[]
-      ).sort((a, b) => a.order - b.order);
-
-      // Find the current step's index
-      const currentStepIndex = allSteps.findIndex((s) => s.id === stepId);
-
-      // Check if all previous steps are verified
-      for (let i = 0; i < currentStepIndex; i++) {
-        if (allSteps[i].status !== VerificationStepStatus.VERIFIED) {
-          throw new BadRequestException(
-            `Previous step ${allSteps[i].stepType} must be completed first`,
-          );
-        }
+      if (step.status !== VerificationStepStatus.PENDING) {
+        return step;
       }
-
-      if (step.status !== VerificationStepStatus.VERIFIED) {
-        throw new BadRequestException(
-          `Account verification must be completed first: ${stepId}`,
-        );
-      }
-
-      if (step.stepType !== VerificationStepType.BANK_INCOME) {
-        throw new BadRequestException(
-          `Step is not an income verification step: ${stepId}`,
-        );
-      }
-
-      await this.verificationStepProxy.update({
-        where: { id: stepId },
-        data: {
-          status: VerificationStepStatus.INITIATED,
+      const accountStep = await this.prisma.verificationStep.findFirst({
+        where: {
+          verificationSessionId: step.verificationSessionId,
+          stepType: VerificationStepType.BANK_ACCOUNT_OWNERSHIP,
+          order: step.order - 1,
         },
       });
+      if (
+        !accountStep ||
+        accountStep.status !== VerificationStepStatus.VERIFIED
+      ) {
+        throw new BadRequestException(
+          `Account verification step not found or not verified for income verification`,
+        );
+      }
 
-      // Generate Reclaim URL for income verification
-      const callbackUrl = `${process.env.APP_URL}/api/verification/callback/${stepId}`;
+      const proofData = JSON.parse(accountStep?.proofData as string);
+      let proofDetails = {};
+      proofData.forEach((item: Proof) => {
+        const context = item.claimData.context;
+        try {
+          const extractedData = JSON.parse(context);
+          proofDetails = {
+            ...proofDetails,
+            ...extractedData.extractedParameters,
+          };
+        } catch (error) {
+          console.error(error);
+        }
+      });
+      const accountId = (proofDetails as any).id;
+      const requiredMonths = JSON.parse(
+        accountStep?.parameters as string,
+      )?.requiredMonths;
+
+      // Calculate fromDate and toDate based on requiredMonths
+      const today = new Date();
+
+      // Calculate the date that is 'requiredMonths' months ago
+      const fromDate = new Date(today);
+      fromDate.setMonth(today.getMonth() - requiredMonths);
+
+      // Format dates as YYYYMMDD
+      const formatDate = (date: Date): string => {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}${month}${day}`;
+      };
+
+      const formattedFromDate = formatDate(fromDate);
+      const formattedToDate = formatDate(today);
+
+      this.logger.log(
+        `Income verification period: ${formattedFromDate} to ${formattedToDate}`,
+      );
+      // Generate Reclaim URL for account verification
+      const callbackUrl = `${process.env.APP_URL}/verification/callback/${step.id}`;
 
       // Use reclaim service to generate request config
       const reclaimConfig = await this.reclaimService.generateConfig({
-        providerId: 'income-verification', // This should match your Reclaim provider ID
-        contextMessage: 'Please verify your monthly income',
+        providerId: 'chase-income',
+        contextMessage: 'Please verify your bank account ownership',
         additionalParams: {
           callbackUrl,
           stepId,
+          accountId,
+          fromDate: formattedFromDate,
+          toDate: formattedToDate,
         },
         verificationStepId: stepId,
       });
-
-      // Update the verification step with the URL
-      await this.verificationStepProxy.update({
+      const reclaimProofRequest =
+        await ReclaimProofRequest.fromJsonString(reclaimConfig);
+      const requestUrl = await reclaimProofRequest.getRequestUrl();
+      // Update the verification step
+      const updatedStep = await this.verificationStepProxy.update({
         where: { id: stepId },
         data: {
           status: VerificationStepStatus.INITIATED,
-          reclaimUrl: reclaimConfig.reclaimProofRequestConfig,
+          reclaimUrl: requestUrl,
           reclaimCallback: callbackUrl,
         },
       });
 
-      return {
-        sessionId: session.id,
-        stepId,
-        stepType: VerificationStepType.BANK_INCOME,
-        reclaimConfig: reclaimConfig.reclaimProofRequestConfig,
-      };
+      return updatedStep;
     } catch (error) {
       this.logger.error(
-        `Failed to initiate income verification: ${error.message}`,
+        `Failed to initiate account verification: ${error.message}`,
         error.stack,
       );
       throw error;
     }
   }
 
-  /**
-   * Process income verification callback with lock to prevent duplicate processing
-   */
-  async processIncomeVerificationCallback(stepId: string, callbackData: any) {
-    // const lockKey = `${this.CALLBACK_PROCESS_LOCK}${stepId}`;
+  async processIncomeVerificationCallback(
+    stepId: string,
+    proofCallbackData: Object,
+  ) {
+    const lockKey = `${this.CALLBACK_PROCESS_LOCK}${stepId}`;
     // // Try to acquire a lock to prevent duplicate processing
-    // const existingLock = await this.cacheManager.get(lockKey);
-    // if (existingLock) {
-    //   this.logger.warn(
-    //     `Callback for step ${stepId} is already being processed`,
-    //   );
-    //   return { status: 'processing' };
-    // }
-    // try {
-    //   // Set lock
-    //   await this.cacheManager.set(lockKey, true, this.LOCK_TTL);
-    //   const step = await this.getVerificationStepById(stepId);
-    //   if (!step) {
-    //     throw new NotFoundException(`Verification step not found: ${stepId}`);
-    //   }
-    //   const session = await this.verificationSessionProxy.findUnique({
-    //     where: { incomeStepId: stepId },
-    //     include: { requester: true, accountStep: true },
-    //   });
-    //   if (!session) {
-    //     throw new NotFoundException(`Session not found for step: ${stepId}`);
-    //   }
-    //   // Store callback data
-    //   await this.prisma.reclaimCallback.create({
-    //     data: {
-    //       sessionId: session.id,
-    //       status: callbackData.status || 'unknown',
-    //       callbackData,
-    //     },
-    //   });
-    //   // Verify the proof with reclaim service
-    //   let isVerified = false;
-    //   try {
-    //     isVerified = await this.reclaimService.receiveProofs(
-    //       callbackData.proofData,
-    //     );
-    //   } catch (error) {
-    //     this.logger.error(`Failed to verify reclaim proof: ${error.message}`);
-    //     isVerified = false;
-    //   }
-    //   // Extract income verification data
-    //   const {
-    //     bankName,
-    //     monthlyIncome,
-    //     februaryVerified,
-    //     marchVerified,
-    //     aprilVerified,
-    //     februaryBalance,
-    //     marchBalance,
-    //     aprilBalance,
-    //   } = this.extractIncomeData(callbackData);
-    //   // Check if income requirements are met
-    //   const meetsRequirements =
-    //     isVerified &&
-    //     this.checkIncomeRequirements(step, monthlyIncome, [
-    //       februaryVerified,
-    //       marchVerified,
-    //       aprilVerified,
-    //     ]);
-    //   if (meetsRequirements) {
-    //     // Update step status and data
-    //     await this.verificationStepProxy.update({
-    //       where: { id: stepId },
-    //       data: {
-    //         status: VerificationStepStatus.VERIFIED,
-    //         callbackData,
-    //         bankName,
-    //         monthlyIncome,
-    //         februaryVerified,
-    //         marchVerified,
-    //         aprilVerified,
-    //         februaryBalance,
-    //         marchBalance,
-    //         aprilBalance,
-    //         proofData: callbackData.proofData || null,
-    //       },
-    //     });
-    //     // Update session status
-    //     await this.verificationSessionProxy.update({
-    //       where: { id: session.id },
-    //       data: { status: SessionStatus.COMPLETED },
-    //     });
-    //   } else {
-    //     // Update step status with failure
-    //     await this.verificationStepProxy.update({
-    //       where: { id: stepId },
-    //       data: {
-    //         status: VerificationStepStatus.FAILED,
-    //         callbackData,
-    //         bankName,
-    //         monthlyIncome,
-    //         februaryVerified,
-    //         marchVerified,
-    //         aprilVerified,
-    //         februaryBalance,
-    //         marchBalance,
-    //         aprilBalance,
-    //         proofData: callbackData.proofData || null,
-    //       },
-    //     });
-    //   }
-    // Invalidate caches
-    //   await this.invalidateSessionCache(session.id);
-    //   await this.clearSessionListCache(session.proverId);
-    //   if (session.verifierId) {
-    //     await this.clearSessionListCache(session.verifierId);
-    //   }
-    //   await this.cacheManager.del(`${this.STEP_CACHE_KEY}${stepId}`);
-    //   return {
-    //     success: meetsRequirements,
-    //     sessionId: session.id,
-    //     stepId,
-    //     meetsRequirements,
-    //     status: meetsRequirements
-    //       ? VerificationStepStatus.VERIFIED
-    //       : VerificationStepStatus.FAILED,
-    //   };
-    // } catch (error) {
-    //   this.logger.error(
-    //     `Failed to process income verification callback: ${error.message}`,
-    //     error.stack,
-    //   );
-    //   throw error;
-    // } finally {
-    //   // Release lock
-    //   await this.cacheManager.del(lockKey);
-    // }
+    const existingLock = await this.cacheManager.get(lockKey);
+    if (existingLock) {
+      this.logger.warn(
+        `Callback for step ${stepId} is already being processed`,
+      );
+      return { status: 'processing' };
+    }
+    try {
+      //   // Set lock
+      await this.cacheManager.set(lockKey, true, this.LOCK_TTL);
+      const step = await this.getVerificationStepById(stepId);
+      if (!step) {
+        throw new NotFoundException(`Verification step not found: ${stepId}`);
+      }
+      const session = await this.verificationSessionProxy.findUnique({
+        where: { id: step.verificationSessionId },
+        include: { requester: true },
+      });
+
+      if (!session) {
+        throw new NotFoundException(`Session not found for step: ${stepId}`);
+      }
+
+      let proof: Proof;
+      try {
+        proof = await this.reclaimService.receiveProofs(proofCallbackData);
+      } catch (error) {
+        await this.verificationStepProxy.update({
+          where: { id: stepId },
+          data: {
+            status: VerificationStepStatus.FAILED,
+            callbackData: JSON.stringify(proofCallbackData),
+            proofData: undefined,
+          },
+        });
+        this.logger.error(`Failed to verify reclaim proof: ${error.message}`);
+        throw error;
+      }
+
+      if (proof) {
+        // Update step status
+        await this.verificationStepProxy.update({
+          where: { id: stepId },
+          data: {
+            status: VerificationStepStatus.VERIFIED,
+            callbackData: JSON.stringify(proofCallbackData),
+            proofData: JSON.stringify(proof),
+          },
+        });
+      }
+
+      // Invalidate caches
+      await this.invalidateSessionCache(session.id);
+      await this.clearSessionListCache(session.requesterId);
+      if (session.verifierId) {
+        await this.clearSessionListCache(session.verifierId);
+      }
+      await this.cacheManager.del(`${this.STEP_CACHE_KEY}${stepId}`);
+
+      return {
+        success: true,
+        sessionId: session.id,
+        stepId,
+        status: VerificationStepStatus.VERIFIED,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to process income verification callback: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    } finally {
+      // Release lock
+      await this.cacheManager.del(lockKey);
+    }
   }
 
-  /**
-   * Extract income data from Reclaim callback
-   */
-  private extractIncomeData(callbackData: any) {
-    // Extract the data from the Reclaim callback
-    // This would be implemented based on the actual Reclaim callback structure
-    return {
-      bankName: callbackData.bankName || null,
-      monthlyIncome: callbackData.monthlyIncome || null,
-      februaryVerified: callbackData.months?.includes('2023-02') || false,
-      marchVerified: callbackData.months?.includes('2023-03') || false,
-      aprilVerified: callbackData.months?.includes('2023-04') || false,
-      februaryBalance: callbackData.balances?.['2023-02'] || false,
-      marchBalance: callbackData.balances?.['2023-03'] || false,
-      aprilBalance: callbackData.balances?.['2023-04'] || false,
-    };
+  async onSubmitChaseVerification(sessionId: string) {
+    const session = await this.verificationSessionProxy.findUnique({
+      where: { id: sessionId },
+    });
+
+    if (!session) {
+      throw new NotFoundException(`Session not found: ${sessionId}`);
+    }
+
+    const steps = await this.verificationStepProxy.findMany({
+      where: { verificationSessionId: sessionId },
+    });
+
+    for (const step of steps) {
+      if (step.status !== VerificationStepStatus.VERIFIED) {
+        throw new BadRequestException(
+          `Step ${step.id} is not verified for session ${sessionId}`,
+        );
+      }
+    }
+
+    const updatedSession = await this.verificationSessionProxy.update({
+      where: { id: sessionId },
+      data: { status: SessionStatus.REVIEWING },
+    });
+
+    return updatedSession;
   }
 
   /**

@@ -4,12 +4,12 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-import rateLimit from 'express-rate-limit';
-import compression from '@fastify/compress';
 import fastifyCookie from '@fastify/cookie';
 import { ValidationPipe } from '@nestjs/common';
 import fastifyHelmet from '@fastify/helmet';
-
+import fastifyFormbody from '@fastify/formbody';
+import fastifyRateLimit from '@fastify/rate-limit';
+import compression from '@fastify/compress';
 async function bootstrap() {
   const PORT = process.env.PORT ?? 3000;
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -25,8 +25,13 @@ async function bootstrap() {
   });
 
   await app.register(fastifyCookie);
-  await app.register(compression);
+  await app.register(compression, { global: true });
   await app.register(fastifyHelmet, {});
+  await app.register(fastifyRateLimit, {
+    max: 100,
+    timeWindow: '1m',
+  });
+
   // Rate limiting
   // app.use(
   //   rateLimit({
@@ -34,9 +39,6 @@ async function bootstrap() {
   //     max: 100, // limit each IP to 100 requests per windowMs
   //   }),
   // );
-
-  // Body parser with size limits
-  app.useBodyParser('json', { bodyLimit: 10000 });
 
   // Request validation
   app.useGlobalPipes(

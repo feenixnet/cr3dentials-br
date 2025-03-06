@@ -54,7 +54,7 @@ export type ProxyMethods<T extends PrismaModel> = {
 
 @Injectable()
 export class PrismaCacheProxy {
-  private readonly TTL = 5 * 60 * 1000;
+  private readonly TTL = 5 * 1000;
 
   constructor(
     private readonly prismaService: PrismaService,
