@@ -26,7 +26,7 @@ async function bootstrap() {
   });
 
   app.enableCors({
-    origin: ['http://localhost:3000', 'https://app.cr3dentials.xyz/'],
+    origin: ['http://localhost:3000', 'https://app.cr3dentials.xyz'],
     credentials: true,
   });
   app.useGlobalPipes(
