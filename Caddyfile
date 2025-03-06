@@ -5,18 +5,17 @@
 service.cr3dentials.xyz {
     reverse_proxy api:4000 {
         lb_policy least_conn
-        
         header_up X-Real-IP {remote_host}
         header_up X-Forwarded-For {remote_host}
         header_up X-Forwarded-Proto {scheme}
     }
-
+    
     log {
         output stdout
         format console
         level INFO
     }
-
+    
     handle_errors {
         respond "Service unavailable" 503
     }
