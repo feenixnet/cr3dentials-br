@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-unsafe-return */
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
-import { Injectable, Logger } from '@nestjs/common';
-import { CacheService } from '../cache/cache.service';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
-import { CacheKeyService } from './cache-key.service';
 import { CacheInvalidatorService } from './cache-invalidator.service';
 import { PrismaService } from './prisma.service';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Cache } from '@nestjs/cache-manager';
+import { CacheKeyService } from './cache-key.service';
 
 export type PrismaModel = keyof PrismaClient;
 
@@ -54,11 +55,11 @@ export type ProxyMethods<T extends PrismaModel> = {
 
 @Injectable()
 export class PrismaCacheProxy {
-  private readonly TTL = 5 * 1000;
+  private readonly TTL = 5 * 60 * 1000;
 
   constructor(
     private readonly prismaService: PrismaService,
-    private cacheService: CacheService,
+    @Inject(CACHE_MANAGER) private cacheService: Cache,
     private readonly cacheKeyService: CacheKeyService,
     private readonly cacheInvalidator: CacheInvalidatorService,
   ) {}
@@ -114,23 +115,6 @@ export class PrismaCacheProxy {
     return proxy;
   }
 
-  private isCacheableMethod(method: string): method is CacheableMethod {
-    return [
-      'findUnique',
-      'findFirst',
-      'findMany',
-      'count',
-      'aggregate',
-      'groupBy',
-    ].includes(method);
-  }
-
-  private isMutationMethod(method: string): method is MutationMethod {
-    return ['create', 'update', 'delete', 'updateMany', 'upsert'].includes(
-      method,
-    );
-  }
-
   private createCacheableMethod<
     T extends PrismaModel,
     M extends CacheableMethod & keyof GetDelegate<T>,
@@ -152,6 +136,7 @@ export class PrismaCacheProxy {
           ReturnType<DelegateMethodType<GetDelegate<T>, M>>
         >;
       }
+      Logger.log(`Cache miss for ${cacheKey}`);
 
       const method = delegate[methodName] as DelegateMethodType<
         GetDelegate<T>,

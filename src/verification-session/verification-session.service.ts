@@ -8,6 +8,7 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  Inject,
 } from '@nestjs/common';
 import { ReclaimService } from '../reclaim/reclaim.service';
 import {
@@ -19,10 +20,11 @@ import {
   Prisma,
 } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
-import { CacheService } from '../cache/cache.service';
 import { PrismaCacheProxy, ProxyMethods } from '../prisma-proxy/prisma.proxy';
 import { CreateIncomeVerificationSessionDto } from './dto/create-income-verification-session.dto';
 import { Proof, ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Cache } from 'cache-manager';
 
 @Injectable()
 export class VerificationService {
@@ -32,7 +34,6 @@ export class VerificationService {
   private readonly SESSION_CACHE_KEY = 'verification_session:';
   private readonly SESSION_LIST_CACHE_KEY = 'verification_sessions:';
   private readonly STEP_CACHE_KEY = 'verification_step:';
-  private readonly CACHE_TTL = 60 * 5 * 1000; // 5 minutes
   private readonly CALLBACK_PROCESS_LOCK = 'verification_callback_lock:';
   private readonly LOCK_TTL = 60 * 1000; // 1 minute
 
@@ -42,7 +43,7 @@ export class VerificationService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly reclaimService: ReclaimService,
-    private readonly cacheManager: CacheService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private cacheProxy: PrismaCacheProxy,
   ) {
     this.verificationStepProxy =

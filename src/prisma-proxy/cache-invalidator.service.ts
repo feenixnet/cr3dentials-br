@@ -1,19 +1,19 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { CacheKeyService } from './cache-key.service';
 import { RelationManagerService } from './relation-manager.service';
-import { CacheService } from '../cache/cache.service';
 import { PrismaModel } from './prisma.proxy';
 import { Logger } from '@nestjs/common';
-
+import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Cacheable } from 'cacheable';
 @Injectable()
 export class CacheInvalidatorService {
   private cacheKeys = new Map<string, any>();
   private readonly logger = new Logger(CacheInvalidatorService.name);
 
   constructor(
-    private cacheManager: CacheService,
+    @Inject(CACHE_MANAGER) private cacheManager: Cacheable,
     private cacheKeyService: CacheKeyService,
     private relationManager: RelationManagerService,
   ) {}
@@ -96,13 +96,7 @@ export class CacheInvalidatorService {
         return this.containsValue(where, ['id', `${String(model)}Id`], modelId);
       },
     );
-
-    await Promise.all(
-      modelKeys.map(async ([key]) => {
-        this.logger.log(`Invalidating cache key: ${key}`);
-        await this.cacheManager.del(key);
-        this.cacheKeys.delete(key);
-      }),
-    );
+    const keys = modelKeys.map(([key]) => key);
+    await this.cacheManager.deleteMany(keys);
   }
 }

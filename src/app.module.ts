@@ -5,12 +5,11 @@ import { reclaimConfig } from './config/reclaim.config';
 import { PrivyModule } from './privy/privy.module';
 import { PrismaModule } from 'nestjs-prisma';
 import { UserModule } from './user/user.module';
-import { CacheModule } from './cache/cache.module';
 import { VerificationSessionModule } from './verification-session/verification-session.module';
-import { APP_GUARD } from '@nestjs/core';
-import { PrivyAuthGuard } from './privy/privy-auth.guard';
 import { PrismaProxyModule } from './prisma-proxy/prisma.module';
 import { HealthModule } from './health/health.module';
+import { createKeyv } from '@keyv/redis';
+import { CacheModule } from '@nestjs/cache-manager';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -23,7 +22,14 @@ import { HealthModule } from './health/health.module';
       isGlobal: true,
     }),
     UserModule,
-    CacheModule,
+    CacheModule.registerAsync({
+      isGlobal: true,
+      useFactory: async () => {
+        return {
+          stores: [createKeyv(process.env.REDIS_URL)],
+        };
+      },
+    }),
     PrismaModule,
     PrismaProxyModule,
     VerificationSessionModule,
