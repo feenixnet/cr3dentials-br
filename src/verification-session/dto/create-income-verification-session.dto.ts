@@ -7,10 +7,6 @@ import {
 } from 'class-validator';
 
 export class CreateIncomeVerificationSessionDto {
-  @IsString()
-  @IsNotEmpty()
-  bankName: string;
-
   @IsNumber()
   @IsNotEmpty()
   requiredMonths: number;
@@ -34,4 +30,16 @@ export class CreateIncomeVerificationSessionDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @IsString()
+  @IsOptional()
+  verifierFirstName?: string;
+
+  @IsString()
+  @IsOptional()
+  verifierLastName?: string;
+
+  @IsString()
+  @IsOptional()
+  verifierEmail?: string;
 }

@@ -44,13 +44,15 @@ model VerificationSession {
   verifierId  String?
   verifier    User?         @relation("VerifierSessions", fields: [verifierId], references: [id])
 
+  verifierData String?
   requirements Json?
   metadata     Json?
 
   // Generated attestations
   attestations                  Attestation[]
   verificationSteps             VerificationStep[]
-  VerificationSessionStatusLine VerificationSessionStatusLine[]
+  verificationSessionStatusLine VerificationSessionStatusLine[]
+  verificationLink              VerificationLink?
 
   @@index([status])
 }
@@ -81,13 +83,14 @@ model VerificationSessionStatusLine {
 
 // Individual verification step
 model VerificationStep {
-  id         String                 @id @default(uuid())
-  createdAt  DateTime               @default(now())
-  updatedAt  DateTime               @default(now()) @updatedAt
-  stepType   VerificationStepType
-  status     VerificationStepStatus @default(PENDING)
-  order      Int                    @default(0) // Order of execution within a session
-  isRequired Boolean                @default(true)
+  id              String                 @id @default(uuid())
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @default(now()) @updatedAt
+  stepType        VerificationStepType
+  status          VerificationStepStatus @default(PENDING)
+  order           Int                    @default(0) // Order of execution within a session
+  isRequired      Boolean                @default(true)
+  verificationURL String?
 
   reclaimUrl      String?
   reclaimCallback String?
@@ -169,4 +172,16 @@ model ReclaimCallback {
   callbackData Json
 
   @@index([sessionId])
+}
+
+model VerificationLink {
+  id                    String              @id @default(uuid())
+  token                 String              @unique
+  verificationSessionId String              @unique
+  verificationSession   VerificationSession @relation(fields: [verificationSessionId], references: [id], onDelete: Cascade)
+  createdAt             DateTime            @default(now())
+  expiresAt             DateTime
+  usedAt                DateTime?
+
+  @@index([token])
 }

@@ -5,15 +5,15 @@ import { CacheKeyService } from './cache-key.service';
 import { RelationManagerService } from './relation-manager.service';
 import { PrismaModel } from './prisma.proxy';
 import { Logger } from '@nestjs/common';
-import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cacheable } from 'cacheable';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { Cache } from 'cache-manager';
 @Injectable()
 export class CacheInvalidatorService {
   private cacheKeys = new Map<string, any>();
   private readonly logger = new Logger(CacheInvalidatorService.name);
 
   constructor(
-    @Inject(CACHE_MANAGER) private cacheManager: Cacheable,
+    @Inject(CACHE_MANAGER) private cacheManager: Cache,
     private cacheKeyService: CacheKeyService,
     private relationManager: RelationManagerService,
   ) {}
@@ -97,6 +97,6 @@ export class CacheInvalidatorService {
       },
     );
     const keys = modelKeys.map(([key]) => key);
-    await this.cacheManager.deleteMany(keys);
+    await this.cacheManager.mdel(keys);
   }
 }

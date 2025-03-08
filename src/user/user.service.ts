@@ -32,6 +32,11 @@ export class UserService {
         NOT: {
           id: userId,
         },
+        verifierSessions: {
+          some: {
+            requesterId: userId,
+          },
+        },
       },
     });
     return users;

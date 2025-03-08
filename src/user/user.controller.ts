@@ -14,6 +14,7 @@ import { UserService } from './user.service';
 import { PrivyAuthGuard } from '../privy/privy-auth.guard';
 
 @Controller('user')
+@UseGuards(PrivyAuthGuard)
 export class UserController {
   constructor(private readonly userService: UserService) {}
 

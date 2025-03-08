@@ -25,6 +25,7 @@ import { CreateIncomeVerificationSessionDto } from './dto/create-income-verifica
 import { Proof, ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
+import { VerificationLinkService } from './verification-link.service';
 
 @Injectable()
 export class VerificationService {
@@ -45,6 +46,7 @@ export class VerificationService {
     private readonly reclaimService: ReclaimService,
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private cacheProxy: PrismaCacheProxy,
+    private verificationLinkService: VerificationLinkService,
   ) {
     this.verificationStepProxy =
       this.cacheProxy.createProxy('verificationStep');
@@ -59,28 +61,32 @@ export class VerificationService {
   async createVerificationSession(
     requesterId: string,
     verifierId: string,
+    verifierData: string,
     params: CreateIncomeVerificationSessionDto,
   ) {
     try {
       const expiryDateTime = new Date(`${params.expiryDate}T23:59:59.999Z`);
+      const data = {
+        status: SessionStatus.PENDING,
+        expiresAt: expiryDateTime,
+        title: params.title,
+        description: params.description,
+        requester: { connect: { id: requesterId } },
+        requirements: JSON.stringify(params),
+      };
+      if (verifierId) {
+        (data as any).verifier = { connect: { id: verifierId } };
+      }
+      if (verifierData) {
+        (data as any).verifierData = verifierData;
+      }
 
       const session = await this.verificationSessionProxy.create({
-        data: {
-          status: SessionStatus.PENDING,
-          expiresAt: expiryDateTime,
-          title: params.title,
-          description: params.description,
-          requester: {
-            connect: { id: requesterId },
-          },
-          ...(verifierId && {
-            verifier: {
-              connect: { id: verifierId },
-            },
-          }),
-          requirements: JSON.stringify(params),
-        },
+        data,
       });
+      const verificationLink =
+        await this.verificationLinkService.generateVerificationLink(session.id);
+
       // Create the account verification step first
       const accountStep = await this.verificationStepProxy.create({
         data: {
@@ -111,6 +117,7 @@ export class VerificationService {
         ...session,
         accountStep,
         incomeStep,
+        verificationLink,
       };
     } catch (error) {
       this.logger.error(
@@ -198,6 +205,7 @@ export class VerificationService {
             businessName: true,
           },
         },
+        verificationLink: true,
       },
       orderBy: {
         createdAt: 'desc',
@@ -236,6 +244,7 @@ export class VerificationService {
             email: true,
           },
         },
+        verificationLink: true,
       },
       orderBy: {
         createdAt: 'desc',
@@ -279,6 +288,12 @@ export class VerificationService {
           status: VerificationStepStatus.INITIATED,
           reclaimUrl: requestUrl,
           reclaimCallback: callbackUrl,
+        },
+      });
+      await this.verificationSessionProxy.update({
+        where: { id: step.verificationSessionId },
+        data: {
+          status: SessionStatus.PROCESSING,
         },
       });
 
@@ -596,6 +611,17 @@ export class VerificationService {
       data: { status: SessionStatus.REVIEWING },
     });
 
+    return updatedSession;
+  }
+
+  async updateSessionMetadata(
+    sessionId: string,
+    metadata: Record<string, any>,
+  ) {
+    const updatedSession = await this.verificationSessionProxy.update({
+      where: { id: sessionId },
+      data: { metadata },
+    });
     return updatedSession;
   }
 

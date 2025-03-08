@@ -4,6 +4,7 @@ import { VerificationController } from './verification-session.controller';
 import { PrismaProxyModule } from 'src/prisma-proxy/prisma.module';
 import { ReclaimModule } from 'src/reclaim/reclaim.module';
 import { reclaimConfig } from 'src/config/reclaim.config';
+import { VerificationLinkService } from './verification-link.service';
 @Module({
   imports: [
     PrismaProxyModule,
@@ -14,6 +15,6 @@ import { reclaimConfig } from 'src/config/reclaim.config';
     }),
   ],
   controllers: [VerificationController],
-  providers: [VerificationService],
+  providers: [VerificationService, VerificationLinkService],
 })
 export class VerificationSessionModule {}

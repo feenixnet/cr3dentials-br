@@ -38,6 +38,7 @@ export class VerificationController {
     @Body()
     body: {
       verifierId: string;
+      verifierData: string;
       params: CreateIncomeVerificationSessionDto;
     },
   ) {
@@ -49,6 +50,7 @@ export class VerificationController {
       const session = await this.verificationService.createVerificationSession(
         requesterId,
         body.verifierId,
+        body.verifierData,
         body.params,
       );
 
@@ -136,6 +138,44 @@ export class VerificationController {
   async getStep(@Param('stepId') stepId: string) {
     const step = await this.verificationService.getVerificationStepById(stepId);
     return step;
+  }
+
+  @Post('session/:sessionId/metadata')
+  async updateSessionMetadata(
+    @Request() req,
+    @Param('sessionId') sessionId: string,
+    @Body() body: { metadata: Record<string, any> },
+  ) {
+    try {
+      const userId = req.user.id;
+
+      // Get the session to verify ownership
+      const session = await this.verificationService.getSessionById(sessionId);
+
+      // Check if the user is either the requester or verifier of the session
+      if (session.requesterId !== userId && session.verifierId !== userId) {
+        throw new NotFoundException('Session not found');
+      }
+
+      // Update the session metadata
+      const updatedSession =
+        await this.verificationService.updateSessionMetadata(
+          sessionId,
+          body.metadata,
+        );
+
+      return {
+        success: true,
+        message: 'Session metadata updated successfully',
+        data: updatedSession,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to update session metadata: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
   }
 
   @Post('initiate-chase-verification')

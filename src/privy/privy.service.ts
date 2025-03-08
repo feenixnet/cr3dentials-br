@@ -1,19 +1,25 @@
 // src/privy/privy.service.ts
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SessionStatus } from '@prisma/client';
 import { AuthTokenClaims, PrivyClient, User } from '@privy-io/server-auth';
-import { PrismaService } from 'nestjs-prisma';
+import { PrismaCacheProxy, ProxyMethods } from 'src/prisma-proxy/prisma.proxy';
 
 @Injectable()
 export class PrivyService {
   private readonly logger = new Logger(PrivyService.name);
   private readonly privyClient: PrivyClient;
-  private readonly privyApiUrl: string;
+  private verificationSessionProxy: ProxyMethods<'verificationSession'>;
+  private userProxy: ProxyMethods<'user'>;
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly prisma: PrismaService,
+    private cacheProxy: PrismaCacheProxy,
   ) {
+    this.verificationSessionProxy = this.cacheProxy.createProxy(
+      'verificationSession',
+    );
+    this.userProxy = this.cacheProxy.createProxy('user');
     const privyAppId = this.configService.get<string>('PRIVY_APP_ID');
     const privyAppSecret = this.configService.get<string>('PRIVY_APP_SECRET');
     this.privyClient = new PrivyClient(privyAppId!, privyAppSecret!);
@@ -43,23 +49,69 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+yw2PCwoYZqVawiy13BC1XpEwQ55T3tF0Jnr19YUKJW1
         throw new UnauthorizedException('User not found in Privy');
       }
 
-      const user = await this.prisma.user.upsert({
+      let user = await this.userProxy.findUnique(
+        {
+          where: {
+            id: privyUser.id,
+          },
+        },
+        24 * 60 * 60 * 1000,
+      );
+
+      if (!user) {
+        user = await this.userProxy.upsert({
+          where: {
+            id: privyUser.id,
+          },
+          update: {
+            email: privyUser.email?.address,
+            walletAddress: privyUser.wallet?.address,
+            phoneNumber: privyUser.phone?.number,
+          },
+          create: {
+            id: privyUser.id,
+            email: privyUser.email?.address,
+            walletAddress: privyUser.wallet?.address,
+            phoneNumber: privyUser.phone?.number,
+          },
+        });
+      }
+
+      const waitingRequests = await this.verificationSessionProxy.findMany({
         where: {
-          id: privyUser.id,
-        },
-        update: {
-          email: privyUser.email?.address,
-          walletAddress: privyUser.wallet?.address,
-          phoneNumber: privyUser.phone?.number,
-        },
-        create: {
-          id: privyUser.id,
-          email: privyUser.email?.address,
-          walletAddress: privyUser.wallet?.address,
-          phoneNumber: privyUser.phone?.number,
+          OR: [
+            {
+              verifierData: {
+                equals: user.walletAddress,
+                mode: 'insensitive',
+              },
+            },
+            {
+              verifierData: {
+                equals: user.email,
+                mode: 'insensitive',
+              },
+            },
+            {
+              verifierData: {
+                equals: user.phoneNumber,
+                mode: 'insensitive',
+              },
+            },
+          ],
+          status: SessionStatus.PENDING,
+          verifierId: null,
         },
       });
 
+      await this.verificationSessionProxy.updateMany({
+        where: {
+          id: {
+            in: waitingRequests.map((request) => request.id),
+          },
+        },
+        data: { verifierId: user.id },
+      });
       return user;
     } catch (error) {
       this.logger.error(
