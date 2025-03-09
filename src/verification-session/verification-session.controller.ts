@@ -265,11 +265,10 @@ export class VerificationController {
   @Post('callback/:stepId')
   async handleCallback(@Param('stepId') stepId: string, @Body() proof: Object) {
     try {
-      const result =
-        await this.verificationService.processIncomeVerificationCallback(
-          stepId,
-          proof,
-        );
+      const result = await this.verificationService.processVerificationCallback(
+        stepId,
+        proof,
+      );
       return { success: true, data: result };
     } catch (error) {
       this.logger.error(

@@ -41,6 +41,7 @@
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/platform-fastify": "^11.0.9",
+    "@nestjs/schedule": "^5.0.1",
     "@prisma/client": "latest",
     "@privy-io/server-auth": "^1.18.10",
     "@reclaimprotocol/js-sdk": "^2.2.1",

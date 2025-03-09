@@ -310,10 +310,7 @@ export class VerificationService {
   /**
    * Process account verification callback with lock to prevent duplicate processing
    */
-  async processAccountVerificationCallback(
-    stepId: string,
-    proofCallbackData: Object,
-  ) {
+  async processVerificationCallback(stepId: string, proofCallbackData: Object) {
     const lockKey = `${this.CALLBACK_PROCESS_LOCK}${stepId}`;
 
     // Try to acquire a lock to prevent duplicate processing
@@ -471,14 +468,14 @@ export class VerificationService {
         providerId: 'chase-income',
         contextMessage: 'Please verify your bank account ownership',
         additionalParams: {
-          callbackUrl,
-          stepId,
           accountId,
           fromDate: formattedFromDate,
           toDate: formattedToDate,
         },
+        callbackUrl: callbackUrl,
         verificationStepId: stepId,
       });
+      console.log('reclaimConfig', reclaimConfig);
       const reclaimProofRequest =
         await ReclaimProofRequest.fromJsonString(reclaimConfig);
       const requestUrl = await reclaimProofRequest.getRequestUrl();
@@ -499,89 +496,6 @@ export class VerificationService {
         error.stack,
       );
       throw error;
-    }
-  }
-
-  async processIncomeVerificationCallback(
-    stepId: string,
-    proofCallbackData: Object,
-  ) {
-    const lockKey = `${this.CALLBACK_PROCESS_LOCK}${stepId}`;
-    // // Try to acquire a lock to prevent duplicate processing
-    const existingLock = await this.cacheManager.get(lockKey);
-    if (existingLock) {
-      this.logger.warn(
-        `Callback for step ${stepId} is already being processed`,
-      );
-      return { status: 'processing' };
-    }
-    try {
-      //   // Set lock
-      await this.cacheManager.set(lockKey, true, this.LOCK_TTL);
-      const step = await this.getVerificationStepById(stepId);
-      if (!step) {
-        throw new NotFoundException(`Verification step not found: ${stepId}`);
-      }
-      const session = await this.verificationSessionProxy.findUnique({
-        where: { id: step.verificationSessionId },
-        include: { requester: true },
-      });
-
-      if (!session) {
-        throw new NotFoundException(`Session not found for step: ${stepId}`);
-      }
-
-      let proof: Proof;
-      try {
-        proof = await this.reclaimService.receiveProofs(proofCallbackData);
-      } catch (error) {
-        await this.verificationStepProxy.update({
-          where: { id: stepId },
-          data: {
-            status: VerificationStepStatus.FAILED,
-            callbackData: JSON.stringify(proofCallbackData),
-            proofData: undefined,
-          },
-        });
-        this.logger.error(`Failed to verify reclaim proof: ${error.message}`);
-        throw error;
-      }
-
-      if (proof) {
-        // Update step status
-        await this.verificationStepProxy.update({
-          where: { id: stepId },
-          data: {
-            status: VerificationStepStatus.VERIFIED,
-            callbackData: JSON.stringify(proofCallbackData),
-            proofData: JSON.stringify(proof),
-          },
-        });
-      }
-
-      // Invalidate caches
-      await this.invalidateSessionCache(session.id);
-      await this.clearSessionListCache(session.requesterId);
-      if (session.verifierId) {
-        await this.clearSessionListCache(session.verifierId);
-      }
-      await this.cacheManager.del(`${this.STEP_CACHE_KEY}${stepId}`);
-
-      return {
-        success: true,
-        sessionId: session.id,
-        stepId,
-        status: VerificationStepStatus.VERIFIED,
-      };
-    } catch (error) {
-      this.logger.error(
-        `Failed to process income verification callback: ${error.message}`,
-        error.stack,
-      );
-      throw error;
-    } finally {
-      // Release lock
-      await this.cacheManager.del(lockKey);
     }
   }
 

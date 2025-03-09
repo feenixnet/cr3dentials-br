@@ -44,27 +44,27 @@ export class CacheInvalidatorService {
   async invalidateRelatedCache(model: PrismaModel, data: any): Promise<void> {
     await this.invalidateModelCache(model, data.id);
 
-    const relatedModels = this.relationManager.getRelatedModels(String(model));
-    if (!relatedModels) return;
+    // const relatedModels = this.relationManager.getRelatedModels(String(model));
+    // if (!relatedModels) return;
 
-    await Promise.all(
-      Array.from(relatedModels.entries()).map(
-        async ([relatedModel, fields]) => {
-          await this.invalidateModelCache(relatedModel as PrismaModel, data.id);
+    // await Promise.all(
+    //   Array.from(relatedModels.entries()).map(
+    //     async ([relatedModel, fields]) => {
+    //       await this.invalidateModelCache(relatedModel as PrismaModel, data.id);
 
-          await Promise.all(
-            fields.map(async (field) => {
-              if (data[field]) {
-                await this.invalidateModelCache(
-                  relatedModel as PrismaModel,
-                  data[field],
-                );
-              }
-            }),
-          );
-        },
-      ),
-    );
+    //       await Promise.all(
+    //         fields.map(async (field) => {
+    //           if (data[field]) {
+    //             await this.invalidateModelCache(
+    //               relatedModel as PrismaModel,
+    //               data[field],
+    //             );
+    //           }
+    //         }),
+    //       );
+    //     },
+    //   ),
+    // );
   }
 
   async invalidateModelCache(model: PrismaModel, modelId?: any): Promise<void> {

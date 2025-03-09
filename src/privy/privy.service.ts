@@ -77,41 +77,6 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE+yw2PCwoYZqVawiy13BC1XpEwQ55T3tF0Jnr19YUKJW1
         });
       }
 
-      const waitingRequests = await this.verificationSessionProxy.findMany({
-        where: {
-          OR: [
-            {
-              verifierData: {
-                equals: user.walletAddress,
-                mode: 'insensitive',
-              },
-            },
-            {
-              verifierData: {
-                equals: user.email,
-                mode: 'insensitive',
-              },
-            },
-            {
-              verifierData: {
-                equals: user.phoneNumber,
-                mode: 'insensitive',
-              },
-            },
-          ],
-          status: SessionStatus.PENDING,
-          verifierId: null,
-        },
-      });
-
-      await this.verificationSessionProxy.updateMany({
-        where: {
-          id: {
-            in: waitingRequests.map((request) => request.id),
-          },
-        },
-        data: { verifierId: user.id },
-      });
       return user;
     } catch (error) {
       this.logger.error(

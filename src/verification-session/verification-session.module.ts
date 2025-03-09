@@ -5,8 +5,11 @@ import { PrismaProxyModule } from 'src/prisma-proxy/prisma.module';
 import { ReclaimModule } from 'src/reclaim/reclaim.module';
 import { reclaimConfig } from 'src/config/reclaim.config';
 import { VerificationLinkService } from './verification-link.service';
+import { ScheduleModule } from '@nestjs/schedule';
+import { JobService } from './job.service';
 @Module({
   imports: [
+    ScheduleModule.forRoot(),
     PrismaProxyModule,
     ReclaimModule.register({
       appId: process.env.RECLAIM_APP_ID!,
@@ -15,6 +18,6 @@ import { VerificationLinkService } from './verification-link.service';
     }),
   ],
   controllers: [VerificationController],
-  providers: [VerificationService, VerificationLinkService],
+  providers: [VerificationService, VerificationLinkService, JobService],
 })
 export class VerificationSessionModule {}

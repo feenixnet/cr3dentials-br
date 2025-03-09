@@ -69,14 +69,13 @@ export class ReclaimService {
         providerConfig.providerId,
       );
 
-      reclaimProofRequest.setAppCallbackUrl(
-        dto.additionalParams?.callbackUrl,
-        true,
-      );
-
+      reclaimProofRequest.setAppCallbackUrl(dto?.callbackUrl!, true);
+      console.log(dto.additionalParams);
       // Add provider-specific parameters from our configuration
       if (providerConfig.additionalParams) {
-        reclaimProofRequest.setParams(providerConfig.additionalParams);
+        reclaimProofRequest.setParams({
+          ...dto.additionalParams,
+        });
       }
 
       const reclaimProofRequestConfig = reclaimProofRequest.toJsonString();
