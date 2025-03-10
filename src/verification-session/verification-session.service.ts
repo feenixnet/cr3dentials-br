@@ -673,7 +673,7 @@ export class VerificationService {
           delay: 60000, // 1 minute initial delay
         },
         removeOnComplete: true,
-        removeOnFail: false, // Keep failed jobs for debugging
+        removeOnFail: true, // Keep failed jobs for debugging
       });
 
       this.logger.log(

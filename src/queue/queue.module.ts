@@ -13,18 +13,30 @@ import { EmailProcessor } from './processors/email.processor';
       imports: [ConfigModule, EmailModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
-        connection: {
-          url: configService.get('REDIS_URL'),
+        redis: {
+          host: configService.get('REDIS_HOST'),
+          port: configService.get('REDIS_PORT'),
+          maxRetriesPerRequest: 3,
+          connectTimeout: 15000,
+          enableReadyCheck: false,
+          retryStrategy: (times) => {
+            const delay = Math.min(times * 200, 2000);
+            return delay;
+          },
         },
         defaultJobOptions: {
           attempts: 3,
           removeOnComplete: true,
-          removeOnFail: 100,
+          removeOnFail: true,
         },
       }),
     }),
     BullModule.registerQueue({
       name: 'email',
+      limiter: {
+        max: 50,
+        duration: 60000,
+      },
     }),
   ],
   providers: [EmailProcessor],
