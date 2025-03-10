@@ -23,6 +23,12 @@ async function bootstrap() {
   await app.register(fastifyRateLimit, {
     max: 100,
     timeWindow: '1m',
+    errorResponseBuilder: (request, context) => {
+      return {
+        code: 429,
+        error: 'Too Many Requests',
+      };
+    },
   });
 
   app.enableCors({
