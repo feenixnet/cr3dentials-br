@@ -10,6 +10,8 @@ import { PrismaProxyModule } from './prisma-proxy/prisma.module';
 import { HealthModule } from './health/health.module';
 import { createKeyv } from '@keyv/redis';
 import { CacheModule } from '@nestjs/cache-manager';
+import { EmailModule } from './email/email.module';
+import { QueueModule } from './queue/queue.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -30,10 +32,14 @@ import { CacheModule } from '@nestjs/cache-manager';
         };
       },
     }),
+    EmailModule.forRoot({
+      apiKey: process.env.RESEND_API_KEY!,
+    }),
     PrismaModule,
     PrismaProxyModule,
     VerificationSessionModule,
     HealthModule,
+    QueueModule,
   ],
   providers: [],
 })

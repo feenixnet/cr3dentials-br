@@ -44,7 +44,7 @@ model VerificationSession {
   verifierId  String?
   verifier    User?         @relation("VerifierSessions", fields: [verifierId], references: [id])
 
-  verifierData String?
+  verifierData Json?
   requirements Json?
   metadata     Json?
 

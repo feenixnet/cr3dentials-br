@@ -18,6 +18,7 @@ import {
   VerificationSession,
   VerificationStep,
   Prisma,
+  User,
 } from '@prisma/client';
 import { PrismaService } from 'nestjs-prisma';
 import { PrismaCacheProxy, ProxyMethods } from '../prisma-proxy/prisma.proxy';
@@ -26,6 +27,8 @@ import { Proof, ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 import { VerificationLinkService } from './verification-link.service';
+import { InjectQueue } from '@nestjs/bull';
+import { Queue } from 'bull';
 
 @Injectable()
 export class VerificationService {
@@ -40,6 +43,7 @@ export class VerificationService {
 
   private verificationStepProxy: ProxyMethods<'verificationStep'>;
   private verificationSessionProxy: ProxyMethods<'verificationSession'>;
+  private userProxy: ProxyMethods<'user'>;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -47,12 +51,14 @@ export class VerificationService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private cacheProxy: PrismaCacheProxy,
     private verificationLinkService: VerificationLinkService,
+    @InjectQueue('email') private readonly emailQueue: Queue,
   ) {
     this.verificationStepProxy =
       this.cacheProxy.createProxy('verificationStep');
     this.verificationSessionProxy = this.cacheProxy.createProxy(
       'verificationSession',
     );
+    this.userProxy = this.cacheProxy.createProxy('user');
   }
 
   /**
@@ -61,7 +67,7 @@ export class VerificationService {
   async createVerificationSession(
     requesterId: string,
     verifierId: string,
-    verifierData: string,
+    verifierData: Object,
     params: CreateIncomeVerificationSessionDto,
   ) {
     try {
@@ -78,7 +84,7 @@ export class VerificationService {
         (data as any).verifier = { connect: { id: verifierId } };
       }
       if (verifierData) {
-        (data as any).verifierData = verifierData;
+        (data as any).verifierData = JSON.stringify(verifierData);
       }
 
       const session = await this.verificationSessionProxy.create({
@@ -112,6 +118,14 @@ export class VerificationService {
 
       this.logger.log(
         `Created new verification session ${session.id} for prover ${requesterId}`,
+      );
+      await this.queueVerificationEmail(
+        session.id,
+        requesterId,
+        verifierId,
+        verifierData,
+        verificationLink.link,
+        params,
       );
       return {
         ...session,
@@ -601,6 +615,76 @@ export class VerificationService {
 
     for (const key of cacheKeys) {
       await this.cacheManager.del(key);
+    }
+  }
+
+  private async queueVerificationEmail(
+    sessionId: string,
+    requesterId: string,
+    verifierId: string,
+    verifierData: Object,
+    verificationUrl: string,
+    params: CreateIncomeVerificationSessionDto,
+  ) {
+    try {
+      // Fetch requester and verifier details
+      const requester = await this.userProxy.findUnique({
+        where: { id: requesterId },
+      });
+
+      // If verifier ID is not provided, we might be using verifierData
+      let verifier: User | Object | string | null = null;
+      if (verifierId) {
+        verifier = await this.userProxy.findUnique({
+          where: { id: verifierId },
+        });
+      } else if (verifierData) {
+        verifier = verifierData;
+      }
+
+      // Prepare email job data
+      const emailJobData = {
+        templateName: 'verification-request',
+        session: {
+          id: sessionId,
+          title: params.title,
+          description: params.description,
+          expiryDate: params.expiryDate,
+          requiredMonths: params.requiredMonths,
+          minMonthlyIncome: params.minAmount,
+        },
+        requester: {
+          id: requester?.id,
+          email: requester?.email,
+        },
+        verifier: (verifier as any)?.email
+          ? { email: (verifier as any).email }
+          : (verifier as any)?.type === 'email' && (verifier as any).data
+            ? { email: (verifier as any).data }
+            : null,
+        verificationUrl,
+      };
+
+      // Add to email queue with appropriate options
+      await this.emailQueue.add('send-verification-request', emailJobData, {
+        attempts: 3, // Retry up to 3 times
+        backoff: {
+          type: 'exponential',
+          delay: 60000, // 1 minute initial delay
+        },
+        removeOnComplete: true,
+        removeOnFail: false, // Keep failed jobs for debugging
+      });
+
+      this.logger.log(
+        `Queued verification email for session ${sessionId} to ${(verifier as any)?.email || (verifier as any)?.data || 'verifier'}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to queue verification email: ${error.message}`,
+        error.stack,
+      );
+      // Don't throw - allow the session creation to succeed even if email queueing fails
     }
   }
 }

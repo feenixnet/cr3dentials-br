@@ -7,6 +7,8 @@ import { reclaimConfig } from 'src/config/reclaim.config';
 import { VerificationLinkService } from './verification-link.service';
 import { ScheduleModule } from '@nestjs/schedule';
 import { JobService } from './job.service';
+import { QueueModule } from 'src/queue/queue.module';
+
 @Module({
   imports: [
     ScheduleModule.forRoot(),
@@ -16,6 +18,7 @@ import { JobService } from './job.service';
       appSecret: process.env.RECLAIM_APP_SECRET!,
       providers: reclaimConfig().providers,
     }),
+    QueueModule,
   ],
   controllers: [VerificationController],
   providers: [VerificationService, VerificationLinkService, JobService],

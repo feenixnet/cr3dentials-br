@@ -21,31 +21,33 @@ export class JobService {
           status: SessionStatus.PENDING,
           verifierId: null,
           verifierData: {
-            not: null,
+            not: undefined,
           },
         },
       },
       5 * 1000,
     );
     for (const request of waitingRequests) {
+      const verifierData = request.verifierData;
+
       const user = await this.userProxy.findFirst({
         where: {
           OR: [
             {
               walletAddress: {
-                equals: request.verifierData?.trim(),
+                equals: (request.verifierData as any)?.data?.trim(),
                 mode: 'insensitive',
               },
             },
             {
               email: {
-                equals: request.verifierData?.trim(),
+                equals: (request.verifierData as any)?.data?.trim(),
                 mode: 'insensitive',
               },
             },
             {
               phoneNumber: {
-                equals: request.verifierData?.trim(),
+                equals: (request.verifierData as any)?.data?.trim(),
                 mode: 'insensitive',
               },
             },
