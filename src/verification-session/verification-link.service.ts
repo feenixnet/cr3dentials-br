@@ -62,7 +62,7 @@ export class VerificationLinkService {
       const frontendUrl = this.configService.get<string>('FRONTEND_URL');
 
       // Create the verification link
-      const verificationLink = `${frontendUrl}/verify?token=${token}&sessionId=${sessionId}`;
+      const verificationLink = `${frontendUrl}/prover/verification/verify?token=${token}&sessionId=${sessionId}`;
 
       this.logger.log(`Generated verification link for session ${sessionId}`);
 
