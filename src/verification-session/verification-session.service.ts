@@ -150,27 +150,30 @@ export class VerificationService {
    * Get a session by ID with caching
    */
   async getSessionById(sessionId: string): Promise<VerificationSession> {
-    const foundSession = await this.verificationSessionProxy.findUnique({
-      where: { id: sessionId },
-      include: {
-        verificationSteps: true,
-        requester: {
-          select: {
-            id: true,
-            walletAddress: true,
-            email: true,
+    const foundSession = await this.verificationSessionProxy.findUnique(
+      {
+        where: { id: sessionId },
+        include: {
+          verificationSteps: true,
+          requester: {
+            select: {
+              id: true,
+              walletAddress: true,
+              email: true,
+            },
           },
-        },
-        verifier: {
-          select: {
-            id: true,
-            walletAddress: true,
-            businessName: true,
-            email: true,
+          verifier: {
+            select: {
+              id: true,
+              walletAddress: true,
+              businessName: true,
+              email: true,
+            },
           },
         },
       },
-    });
+      5 * 1000,
+    );
     if (!foundSession) {
       throw new NotFoundException(
         `Verification session not found: ${sessionId}`,
