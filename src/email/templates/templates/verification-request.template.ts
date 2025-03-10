@@ -60,7 +60,7 @@ export class VerificationRequestTemplate
 
     // Set default logo URL if not provided
     formattedData.logoUrl =
-      formattedData.logoUrl || 'https://cr3dentials.com/logo.png';
+      formattedData.logoUrl || 'https://app.cr3dentials.xyz/logo.jpg';
 
     // Set default URLs if not provided
     formattedData.privacyUrl =
@@ -69,10 +69,6 @@ export class VerificationRequestTemplate
       formattedData.termsUrl || 'https://cr3dentials.com/terms';
     formattedData.helpUrl =
       formattedData.helpUrl || 'https://cr3dentials.com/help';
-
-    // Set default support phone if not provided
-    formattedData.supportPhone =
-      formattedData.supportPhone || '+1 (800) CR3-HELP';
 
     return TemplateProvider.compileTemplate(this.templateSource, formattedData);
   }
