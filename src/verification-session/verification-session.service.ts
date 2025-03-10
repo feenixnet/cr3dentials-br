@@ -279,9 +279,9 @@ export class VerificationService {
         providerId: 'chase-bank-account',
         contextMessage: 'Please verify your bank account ownership',
         additionalParams: {
-          callbackUrl,
           stepId,
         },
+        callbackUrl,
         verificationStepId: stepId,
       });
       const reclaimProofRequest =
@@ -478,7 +478,7 @@ export class VerificationService {
           fromDate: formattedFromDate,
           toDate: formattedToDate,
         },
-        callbackUrl: callbackUrl,
+        callbackUrl,
         verificationStepId: stepId,
       });
       console.log('reclaimConfig', reclaimConfig);
