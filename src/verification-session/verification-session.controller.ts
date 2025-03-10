@@ -18,6 +18,7 @@ import {
   HttpStatus,
   HttpCode,
   Header,
+  ForbiddenException,
 } from '@nestjs/common';
 import { VerificationService } from './verification-session.service';
 import { PrivyAuthGuard } from '../privy/privy-auth.guard';
@@ -62,6 +63,80 @@ export class VerificationController {
     } catch (error) {
       this.logger.error(
         `Failed to create verification session: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
+  }
+
+  @Post('sessions/:sessionId/approve')
+  async approveSession(@Request() req, @Param('sessionId') sessionId: string) {
+    try {
+      const userId = req.user.id;
+
+      // Get the session to verify the user is the verifier
+      const session = await this.verificationService.getSessionById(sessionId);
+
+      if (session.verifierId !== userId) {
+        throw new ForbiddenException(
+          'Only the verifier can approve this session',
+        );
+      }
+
+      const updatedSession = await this.verificationService.updateSession(
+        sessionId,
+        {
+          status: SessionStatus.COMPLETED,
+        },
+      );
+      return {
+        success: true,
+        message: 'Verification session approved successfully',
+        data: updatedSession,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to approve verification session: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
+  }
+
+  @Post('sessions/:sessionId/reject')
+  async rejectSession(
+    @Request() req,
+    @Param('sessionId') sessionId: string,
+    @Body() body: { reason: string },
+  ) {
+    try {
+      const userId = req.user.id;
+
+      // Get the session to verify the user is the verifier
+      const session = await this.verificationService.getSessionById(sessionId);
+
+      if (session.verifierId !== userId) {
+        throw new ForbiddenException(
+          'Only the verifier can reject this session',
+        );
+      }
+
+      const updatedSession = await this.verificationService.updateSession(
+        sessionId,
+        {
+          status: SessionStatus.FAILED,
+          rejectionReason: body.reason,
+        },
+      );
+
+      return {
+        success: true,
+        message: 'Verification session rejected successfully',
+        data: updatedSession,
+      };
+    } catch (error) {
+      this.logger.error(
+        `Failed to reject verification session: ${error.message}`,
         error.stack,
       );
       throw error;

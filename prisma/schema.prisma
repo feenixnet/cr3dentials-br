@@ -48,6 +48,8 @@ model VerificationSession {
   requirements Json?
   metadata     Json?
 
+  rejectionReason String?
+
   // Generated attestations
   attestations                  Attestation[]
   verificationSteps             VerificationStep[]
@@ -64,6 +66,7 @@ enum SessionStatus {
   REVIEWING
   FAILED
   EXPIRED
+  REJECTED
 }
 
 // Status line model for tracking verification session status changes

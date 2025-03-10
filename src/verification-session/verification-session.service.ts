@@ -61,9 +61,13 @@ export class VerificationService {
     this.userProxy = this.cacheProxy.createProxy('user');
   }
 
-  /**
-   * Start a new verification session
-   */
+  async updateSession(sessionId: string, data: any) {
+    return this.verificationSessionProxy.update({
+      where: { id: sessionId },
+      data,
+    });
+  }
+
   async createVerificationSession(
     requesterId: string,
     verifierId: string,

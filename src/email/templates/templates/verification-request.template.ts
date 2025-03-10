@@ -64,11 +64,9 @@ export class VerificationRequestTemplate
 
     // Set default URLs if not provided
     formattedData.privacyUrl =
-      formattedData.privacyUrl || 'https://cr3dentials.com/privacy';
+      formattedData.privacyUrl || 'https://www.cr3dentials.xyz/privacy-policy';
     formattedData.termsUrl =
-      formattedData.termsUrl || 'https://cr3dentials.com/terms';
-    formattedData.helpUrl =
-      formattedData.helpUrl || 'https://cr3dentials.com/help';
+      formattedData.termsUrl || 'https://www.cr3dentials.xyz/terms-of-use';
 
     return TemplateProvider.compileTemplate(this.templateSource, formattedData);
   }
