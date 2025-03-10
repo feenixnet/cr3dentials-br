@@ -25,42 +25,46 @@ export class JobService {
           },
         },
       },
-      5 * 1000,
+      0,
     );
+    console.log(waitingRequests);
     for (const request of waitingRequests) {
       const verifierData = request.verifierData;
-
-      const user = await this.userProxy.findFirst({
-        where: {
-          OR: [
-            {
-              walletAddress: {
-                equals: (request.verifierData as any)?.data?.trim(),
-                mode: 'insensitive',
-              },
-            },
-            {
-              email: {
-                equals: (request.verifierData as any)?.data?.trim(),
-                mode: 'insensitive',
-              },
-            },
-            {
-              phoneNumber: {
-                equals: (request.verifierData as any)?.data?.trim(),
-                mode: 'insensitive',
-              },
-            },
-          ],
-        },
-      });
-      if (user) {
-        await this.verificationSessionProxy.update({
+      if (typeof verifierData === 'string') {
+        const jsonVerifierData = JSON.parse(verifierData);
+        console.log(jsonVerifierData);
+        const user = await this.userProxy.findFirst({
           where: {
-            id: request.id,
+            OR: [
+              {
+                walletAddress: {
+                  equals: jsonVerifierData?.data?.trim(),
+                  mode: 'insensitive',
+                },
+              },
+              {
+                email: {
+                  equals: jsonVerifierData?.data?.trim(),
+                  mode: 'insensitive',
+                },
+              },
+              {
+                phoneNumber: {
+                  equals: jsonVerifierData?.data?.trim(),
+                  mode: 'insensitive',
+                },
+              },
+            ],
           },
-          data: { verifierId: user.id },
         });
+        if (user) {
+          await this.verificationSessionProxy.update({
+            where: {
+              id: request.id,
+            },
+            data: { verifierId: user.id },
+          });
+        }
       }
     }
   }
