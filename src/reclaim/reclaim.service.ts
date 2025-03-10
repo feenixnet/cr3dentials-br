@@ -70,7 +70,6 @@ export class ReclaimService {
       );
 
       reclaimProofRequest.setAppCallbackUrl(dto?.callbackUrl!, true);
-      console.log(dto.additionalParams);
       // Add provider-specific parameters from our configuration
       if (providerConfig.additionalParams) {
         reclaimProofRequest.setParams({

@@ -278,9 +278,7 @@ export class VerificationService {
       const reclaimConfig = await this.reclaimService.generateConfig({
         providerId: 'chase-bank-account',
         contextMessage: 'Please verify your bank account ownership',
-        additionalParams: {
-          stepId,
-        },
+        additionalParams: {},
         callbackUrl,
         verificationStepId: stepId,
       });
