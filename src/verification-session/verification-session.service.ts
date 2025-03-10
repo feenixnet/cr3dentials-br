@@ -82,13 +82,13 @@ export class VerificationService {
         title: params.title,
         description: params.description,
         requester: { connect: { id: requesterId } },
-        requirements: JSON.stringify(params),
+        requirements: params as unknown as Prisma.JsonObject,
       };
       if (verifierId) {
         (data as any).verifier = { connect: { id: verifierId } };
       }
       if (verifierData) {
-        (data as any).verifierData = JSON.stringify(verifierData);
+        (data as any).verifierData = verifierData as Prisma.JsonObject;
       }
 
       const session = await this.verificationSessionProxy.create({
@@ -102,7 +102,7 @@ export class VerificationService {
         data: {
           stepType: VerificationStepType.BANK_ACCOUNT_OWNERSHIP,
           status: VerificationStepStatus.PENDING,
-          parameters: JSON.stringify(params),
+          parameters: params as unknown as Prisma.JsonObject,
           verificationSessionId: session.id,
           order: 0,
           expiresAt: expiryDateTime,
@@ -113,7 +113,7 @@ export class VerificationService {
         data: {
           stepType: VerificationStepType.BANK_INCOME,
           status: VerificationStepStatus.PENDING,
-          parameters: JSON.stringify(params),
+          parameters: params as unknown as Prisma.JsonObject,
           verificationSessionId: session.id,
           order: 1,
           expiresAt: expiryDateTime,
@@ -382,7 +382,7 @@ export class VerificationService {
           where: { id: stepId },
           data: {
             status: VerificationStepStatus.FAILED,
-            callbackData: JSON.stringify(proofCallbackData),
+            callbackData: proofCallbackData as Prisma.JsonObject,
             proofData: undefined,
           },
         });
@@ -396,8 +396,8 @@ export class VerificationService {
           where: { id: stepId },
           data: {
             status: VerificationStepStatus.VERIFIED,
-            callbackData: JSON.stringify(proofCallbackData),
-            proofData: JSON.stringify(proof),
+            callbackData: proofCallbackData as Prisma.JsonObject,
+            proofData: proof as unknown as Prisma.JsonArray,
           },
         });
       }
@@ -453,9 +453,9 @@ export class VerificationService {
         );
       }
 
-      const proofData = JSON.parse(accountStep?.proofData as string);
+      const proofData = accountStep?.proofData as unknown as Prisma.JsonArray;
       let proofDetails = {};
-      proofData.forEach((item: Proof) => {
+      proofData.forEach((item: any) => {
         const context = item.claimData.context;
         try {
           const extractedData = JSON.parse(context);
@@ -468,9 +468,7 @@ export class VerificationService {
         }
       });
       const accountId = (proofDetails as any).id;
-      const requiredMonths = JSON.parse(
-        accountStep?.parameters as string,
-      )?.requiredMonths;
+      const requiredMonths = (accountStep?.parameters as any)?.requiredMonths;
 
       // Calculate fromDate and toDate based on requiredMonths
       const today = new Date();
