@@ -493,7 +493,6 @@ export class VerificationService {
         callbackUrl,
         verificationStepId: stepId,
       });
-      console.log('reclaimConfig', reclaimConfig);
       const reclaimProofRequest =
         await ReclaimProofRequest.fromJsonString(reclaimConfig);
       const requestUrl = await reclaimProofRequest.getRequestUrl();

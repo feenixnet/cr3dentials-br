@@ -34,7 +34,6 @@ export class EmailProcessor {
       const formattedExpiryDate = expiryDate
         ? format(expiryDate, 'MMMM d, yyyy')
         : null;
-      console.log('verifier', verifier);
       // Determine verifier details
       const verifierEmail = isEmailAddress(verifier.email)
         ? verifier.email
