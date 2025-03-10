@@ -77,9 +77,9 @@ export class VerificationController {
       // Get the session to verify the user is the verifier
       const session = await this.verificationService.getSessionById(sessionId);
 
-      if (session.verifierId !== userId) {
+      if (session.requesterId !== userId) {
         throw new ForbiddenException(
-          'Only the verifier can approve this session',
+          'Only the requester can approve this session',
         );
       }
 
@@ -115,9 +115,9 @@ export class VerificationController {
       // Get the session to verify the user is the verifier
       const session = await this.verificationService.getSessionById(sessionId);
 
-      if (session.verifierId !== userId) {
+      if (session.requesterId !== userId) {
         throw new ForbiddenException(
-          'Only the verifier can reject this session',
+          'Only the requester can reject this session',
         );
       }
 
@@ -210,8 +210,12 @@ export class VerificationController {
   }
 
   @Get('steps/:stepId')
-  async getStep(@Param('stepId') stepId: string) {
-    const step = await this.verificationService.getVerificationStepById(stepId);
+  async getStep(@Request() req, @Param('stepId') stepId: string) {
+    const userId = req.user.id;
+    const step = await this.verificationService.getVerificationStepById(
+      userId,
+      stepId,
+    );
     return step;
   }
 
@@ -262,23 +266,27 @@ export class VerificationController {
     },
   ) {
     try {
+      const userId = req.user.id;
       // Security check - ensure user owns the session
       const step = await this.verificationService.getVerificationStepById(
+        userId,
         body.stepId,
       );
       const session = await this.verificationService.getSessionById(
         step.verificationSessionId,
       );
-      if (session.verifierId !== req.user.id) {
+      if (session.verifierId !== userId) {
         throw new NotFoundException('Session not found');
       }
       let result;
       if (step.stepType === VerificationStepType.BANK_ACCOUNT_OWNERSHIP) {
         result = await this.verificationService.initiateAccountVerification(
+          userId,
           body.stepId,
         );
       } else if (step.stepType === VerificationStepType.BANK_INCOME) {
         result = await this.verificationService.initiateIncomeVerification(
+          userId,
           body.stepId,
         );
       }

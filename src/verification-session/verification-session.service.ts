@@ -183,7 +183,10 @@ export class VerificationService {
   /**
    * Get a verification step by ID with caching
    */
-  async getVerificationStepById(stepId: string): Promise<VerificationStep> {
+  async getVerificationStepById(
+    userId: string,
+    stepId: string,
+  ): Promise<VerificationStep> {
     const step = await this.verificationStepProxy.findUnique(
       {
         where: { id: stepId },
@@ -193,6 +196,11 @@ export class VerificationService {
 
     if (!step) {
       throw new NotFoundException(`Verification step not found: ${stepId}`);
+    }
+
+    const session = await this.getSessionById(step.verificationSessionId);
+    if (session.requesterId !== userId && session.verifierId !== userId) {
+      throw new NotFoundException('Step not found');
     }
 
     return step;
@@ -281,9 +289,9 @@ export class VerificationService {
   /**
    * Initiate the account verification step
    */
-  async initiateAccountVerification(stepId: string) {
+  async initiateAccountVerification(userId: string, stepId: string) {
     try {
-      const step = await this.getVerificationStepById(stepId);
+      const step = await this.getVerificationStepById(userId, stepId);
 
       if (step.status !== VerificationStepStatus.PENDING) {
         return step;
@@ -298,7 +306,7 @@ export class VerificationService {
         contextMessage: 'Please verify your bank account ownership',
         additionalParams: {},
         callbackUrl,
-        redirectUrl: `${process.env.FRONTEND_URL}/prover/verification/verify?stepId=${stepId}`,
+        redirectUrl: `${process.env.FRONTEND_URL}/prover/verification/verify?sessionId=${step.verificationSessionId}&stepId=${stepId}`,
         verificationStepId: stepId,
       });
       const reclaimProofRequest =
@@ -349,7 +357,9 @@ export class VerificationService {
       // Set lock
       await this.cacheManager.set(lockKey, true, this.LOCK_TTL);
 
-      const step = await this.getVerificationStepById(stepId);
+      const step = await this.verificationStepProxy.findUnique({
+        where: { id: stepId },
+      });
 
       if (!step) {
         throw new NotFoundException(`Verification step not found: ${stepId}`);
@@ -421,9 +431,9 @@ export class VerificationService {
   /**
    * Initiate the income verification step
    */
-  async initiateIncomeVerification(stepId: string) {
+  async initiateIncomeVerification(userId: string, stepId: string) {
     try {
-      const step = await this.getVerificationStepById(stepId);
+      const step = await this.getVerificationStepById(userId, stepId);
       if (step.status !== VerificationStepStatus.PENDING) {
         return step;
       }
@@ -496,7 +506,7 @@ export class VerificationService {
           toDate: formattedToDate,
         },
         callbackUrl,
-        redirectUrl: `${process.env.FRONTEND_URL}/prover/verification/verify?stepId=${stepId}`,
+        redirectUrl: `${process.env.FRONTEND_URL}/prover/verification/verify?sessionId=${step.verificationSessionId}&stepId=${stepId}`,
         verificationStepId: stepId,
       });
       const reclaimProofRequest =
