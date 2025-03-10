@@ -27,12 +27,10 @@ export class JobService {
       },
       0,
     );
-    console.log(waitingRequests);
     for (const request of waitingRequests) {
       const verifierData = request.verifierData;
       if (typeof verifierData === 'string') {
         const jsonVerifierData = JSON.parse(verifierData);
-        console.log(jsonVerifierData);
         const user = await this.userProxy.findFirst({
           where: {
             OR: [
