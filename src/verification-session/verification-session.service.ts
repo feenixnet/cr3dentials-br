@@ -294,6 +294,7 @@ export class VerificationService {
         contextMessage: 'Please verify your bank account ownership',
         additionalParams: {},
         callbackUrl,
+        redirectUrl: `${process.env.FRONTEND_URL}/prover/verification/verify?stepId=${stepId}`,
         verificationStepId: stepId,
       });
       const reclaimProofRequest =
@@ -491,6 +492,7 @@ export class VerificationService {
           toDate: formattedToDate,
         },
         callbackUrl,
+        redirectUrl: `${process.env.FRONTEND_URL}/prover/verification/verify?stepId=${stepId}`,
         verificationStepId: stepId,
       });
       const reclaimProofRequest =

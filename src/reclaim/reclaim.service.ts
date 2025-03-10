@@ -16,7 +16,6 @@ import {
 } from '@reclaimprotocol/js-sdk';
 import { ReclaimConfig, ProviderConfig } from './reclaim.config';
 import { GenerateConfigDto } from './dto/generate-config';
-import { GenerateConfigResponse } from './reclaim.interface';
 import { PrismaCacheProxy, ProxyMethods } from '../prisma-proxy/prisma.proxy';
 
 @Injectable()
@@ -70,6 +69,7 @@ export class ReclaimService {
       );
 
       reclaimProofRequest.setAppCallbackUrl(dto?.callbackUrl!, true);
+      reclaimProofRequest.setRedirectUrl(dto?.redirectUrl!);
       // Add provider-specific parameters from our configuration
       if (providerConfig.additionalParams) {
         reclaimProofRequest.setParams({

@@ -3,5 +3,6 @@ export interface GenerateConfigDto {
   contextMessage?: string;
   additionalParams?: Record<string, any>;
   callbackUrl?: string;
+  redirectUrl?: string;
   verificationStepId?: string;
 }
