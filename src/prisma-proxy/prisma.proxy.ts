@@ -131,12 +131,10 @@ export class PrismaCacheProxy {
 
       const cached = await this.cacheService.get(cacheKey);
       if (cached) {
-        Logger.log(`Cache hit for ${cacheKey}`);
         return cached as Awaited<
           ReturnType<DelegateMethodType<GetDelegate<T>, M>>
         >;
       }
-      Logger.log(`Cache miss for ${cacheKey}`);
 
       const method = delegate[methodName] as DelegateMethodType<
         GetDelegate<T>,

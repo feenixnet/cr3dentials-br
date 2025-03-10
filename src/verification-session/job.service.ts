@@ -60,9 +60,6 @@ export class JobService {
           data: { verifierId: user.id },
         });
       }
-      this.logger.log(
-        `Verified ${request.id} with user ${user?.id} ${user?.email} ${user?.walletAddress} ${user?.phoneNumber}`,
-      );
     }
   }
 }
