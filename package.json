@@ -54,6 +54,7 @@
     "date-fns": "^4.1.0",
     "express-rate-limit": "^7.5.0",
     "handlebars": "^4.7.8",
+    "ioredis": "^5.6.0",
     "nestjs-prisma": "^0.25.0",
     "nestjs-resend": "^1.0.1",
     "passport-custom": "^1.1.1",

@@ -92,6 +92,9 @@ importers:
       handlebars:
         specifier: ^4.7.8
         version: 4.7.8
+      ioredis:
+        specifier: ^5.6.0
+        version: 5.6.0
       nestjs-prisma:
         specifier: ^0.25.0
         version: 0.25.0(@nestjs/common@11.0.10(class-transformer@0.5.1)(class-validator@0.14.1)(reflect-metadata@0.2.2)(rxjs@7.8.1))(@prisma/client@6.4.1(prisma@6.4.1(typescript@5.7.3))(typescript@5.7.3))(chokidar@4.0.3)(prisma@6.4.1(typescript@5.7.3))

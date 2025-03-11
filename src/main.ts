@@ -7,9 +7,9 @@ import {
 import fastifyCookie from '@fastify/cookie';
 import { ValidationPipe } from '@nestjs/common';
 import fastifyHelmet from '@fastify/helmet';
-import fastifyFormbody from '@fastify/formbody';
 import fastifyRateLimit from '@fastify/rate-limit';
 import compression from '@fastify/compress';
+import Redis from 'ioredis';
 async function bootstrap() {
   const PORT = process.env.PORT ?? 3000;
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -29,6 +29,10 @@ async function bootstrap() {
         error: 'Too Many Requests',
       };
     },
+    redis: new Redis({
+      host: process.env.REDIS_HOST,
+      port: parseInt(process.env.REDIS_PORT ?? '6379'),
+    }),
   });
 
   app.enableCors({
