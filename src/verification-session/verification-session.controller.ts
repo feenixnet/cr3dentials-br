@@ -211,12 +211,17 @@ export class VerificationController {
 
   @Get('steps/:stepId')
   async getStep(@Request() req, @Param('stepId') stepId: string) {
-    const userId = req.user.id;
-    const step = await this.verificationService.getVerificationStepById(
-      userId,
-      stepId,
-    );
-    return step;
+    try {
+      const userId = req.user.id;
+      const step = await this.verificationService.getVerificationStepById(
+        userId,
+        stepId,
+      );
+      return step;
+    } catch (error) {
+      this.logger.error(`Failed to get step: ${error.message}`, error.stack);
+      throw error;
+    }
   }
 
   @Post('session/:sessionId/metadata')

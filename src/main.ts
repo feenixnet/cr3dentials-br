@@ -20,20 +20,6 @@ async function bootstrap() {
   await app.register(fastifyCookie);
   await app.register(compression, { global: true });
   await app.register(fastifyHelmet, {});
-  await app.register(fastifyRateLimit, {
-    max: 100,
-    timeWindow: '1m',
-    errorResponseBuilder: (request, context) => {
-      return {
-        code: 429,
-        error: 'Too Many Requests',
-      };
-    },
-    redis: new Redis({
-      host: process.env.REDIS_HOST,
-      port: parseInt(process.env.REDIS_PORT ?? '6379'),
-    }),
-  });
 
   app.enableCors({
     origin: ['http://localhost:3000', 'https://app.cr3dentials.xyz'],
