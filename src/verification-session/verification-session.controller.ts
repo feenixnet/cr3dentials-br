@@ -4,28 +4,26 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 // src/verification/verification.controller.ts
 import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Param,
-  Query,
-  UseGuards,
-  Logger,
   BadRequestException,
-  NotFoundException,
-  Request,
-  HttpStatus,
-  HttpCode,
-  Header,
+  Body,
+  Controller,
   ForbiddenException,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Request,
+  UseGuards,
 } from '@nestjs/common';
-import { VerificationService } from './verification-session.service';
+import { SessionStatus, VerificationStepType } from '@prisma/client';
 import { PrivyAuthGuard } from '../privy/privy-auth.guard';
 import { Public } from '../privy/privy.decorators';
-import { SessionStatus, VerificationStepType } from '@prisma/client';
 import { CreateIncomeVerificationSessionDto } from './dto/create-income-verification-session.dto';
-import { Proof, verifyProof } from '@reclaimprotocol/js-sdk';
+import { VerificationService } from './verification-session.service';
 @Controller('verification')
 @UseGuards(PrivyAuthGuard)
 export class VerificationController {
@@ -370,5 +368,26 @@ export class VerificationController {
         error: error.message,
       };
     }
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('test-query/:sessionId')
+  async testQuery(@Param('sessionId') sessionId: string) {
+    const result = await this.verificationService.getSessionById(sessionId);
+    return { success: true, data: result };
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('test-update-session')
+  async updateSession(@Body() body: { sessionId: string }) {
+    const result = await this.verificationService.updateSession(
+      body.sessionId,
+      {
+        status: SessionStatus.COMPLETED,
+      },
+    );
+    return { success: true, data: result };
   }
 }

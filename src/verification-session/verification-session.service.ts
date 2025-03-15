@@ -3,32 +3,32 @@
 /* eslint-disable @typescript-eslint/no-unsafe-call */
 /* eslint-disable @typescript-eslint/no-unsafe-member-access */
 // src/verification/verification.service.ts
+import { InjectQueue } from '@nestjs/bull';
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
+  BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
-  BadRequestException,
-  Inject,
 } from '@nestjs/common';
-import { ReclaimService } from '../reclaim/reclaim.service';
 import {
+  Prisma,
   SessionStatus,
-  VerificationStepType,
-  VerificationStepStatus,
+  User,
   VerificationSession,
   VerificationStep,
-  Prisma,
-  User,
+  VerificationStepStatus,
+  VerificationStepType,
 } from '@prisma/client';
+import { Proof, ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
+import { Queue } from 'bull';
+import { Cache } from 'cache-manager';
 import { PrismaService } from 'nestjs-prisma';
 import { PrismaCacheProxy, ProxyMethods } from '../prisma-proxy/prisma.proxy';
+import { ReclaimService } from '../reclaim/reclaim.service';
 import { CreateIncomeVerificationSessionDto } from './dto/create-income-verification-session.dto';
-import { Proof, ReclaimProofRequest } from '@reclaimprotocol/js-sdk';
-import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import { Cache } from 'cache-manager';
 import { VerificationLinkService } from './verification-link.service';
-import { InjectQueue } from '@nestjs/bull';
-import { Queue } from 'bull';
 
 @Injectable()
 export class VerificationService {
@@ -150,30 +150,27 @@ export class VerificationService {
    * Get a session by ID with caching
    */
   async getSessionById(sessionId: string): Promise<VerificationSession> {
-    const foundSession = await this.verificationSessionProxy.findUnique(
-      {
-        where: { id: sessionId },
-        include: {
-          verificationSteps: true,
-          requester: {
-            select: {
-              id: true,
-              walletAddress: true,
-              email: true,
-            },
+    const foundSession = await this.verificationSessionProxy.findUnique({
+      where: { id: sessionId },
+      include: {
+        verificationSteps: true,
+        requester: {
+          select: {
+            id: true,
+            walletAddress: true,
+            email: true,
           },
-          verifier: {
-            select: {
-              id: true,
-              walletAddress: true,
-              businessName: true,
-              email: true,
-            },
+        },
+        verifier: {
+          select: {
+            id: true,
+            walletAddress: true,
+            businessName: true,
+            email: true,
           },
         },
       },
-      5 * 1000,
-    );
+    });
     if (!foundSession) {
       throw new NotFoundException(
         `Verification session not found: ${sessionId}`,

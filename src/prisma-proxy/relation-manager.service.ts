@@ -1,58 +1,51 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Injectable, Logger } from '@nestjs/common';
 
 @Injectable()
 export class RelationManagerService {
-  private relatedFields = new Map<string, Map<string, string[]>>();
+  private readonly modelRelations = new Map<string, Map<string, string[]>>();
+  private readonly logger = new Logger(RelationManagerService.name);
 
-  constructor() {
-    this.initializeRelatedFields();
-  }
-
-  private initializeRelatedFields() {
-    const models = Prisma.dmmf.datamodel.models;
-
-    models.forEach((model) => {
-      const relationFields = new Map<string, string[]>();
-
-      model.fields
-        .filter((field) => field.relationName)
-        .forEach((field) => {
-          const relatedModel = models.find(
-            (m) => m.name.toLowerCase() === field.type.toLowerCase(),
-          );
-
-          if (relatedModel) {
-            const currentFields =
-              relationFields.get(relatedModel.name.toLowerCase()) || [];
-            relationFields.set(relatedModel.name.toLowerCase(), [
-              ...currentFields,
-              field.name,
-            ]);
-          }
-        });
-
-      if (relationFields.size > 0) {
-        this.relatedFields.set(model.name.toLowerCase(), relationFields);
-      }
-    });
-  }
-
-  addRelatedFields(
-    entityType: string,
-    modelRelations: Record<string, string[]>,
-  ) {
-    if (!this.relatedFields.has(entityType)) {
-      this.relatedFields.set(entityType, new Map());
+  registerRelation(
+    sourceModel: string,
+    targetModel: string,
+    relationField: string,
+  ): void {
+    if (!this.modelRelations.has(sourceModel)) {
+      this.modelRelations.set(sourceModel, new Map<string, string[]>());
     }
 
-    const entityMap = this.relatedFields.get(entityType)!;
-    Object.entries(modelRelations).forEach(([model, fields]) => {
-      entityMap.set(model, fields);
-    });
+    const modelRelations = this.modelRelations.get(sourceModel);
+    if (!modelRelations?.has(targetModel)) {
+      modelRelations?.set(targetModel, []);
+    }
+
+    const fields = modelRelations?.get(targetModel);
+    if (!fields?.includes(relationField)) {
+      fields?.push(relationField);
+    }
   }
 
+  /**
+   * Gets models related to the specified model
+   */
   getRelatedModels(model: string): Map<string, string[]> | undefined {
-    return this.relatedFields.get(model.toLowerCase());
+    return this.modelRelations.get(model);
+  }
+
+  /**
+   * Gets all models that have a relation to the specified model
+   */
+  getDependentModels(model: string): Array<[string, string[]]> {
+    const dependents: Array<[string, string[]]> = [];
+
+    this.modelRelations.forEach((relations, sourceModel) => {
+      relations.forEach((fields, targetModel) => {
+        if (targetModel === model) {
+          dependents.push([sourceModel, fields]);
+        }
+      });
+    });
+
+    return dependents;
   }
 }
