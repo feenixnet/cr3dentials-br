@@ -369,25 +369,4 @@ export class VerificationController {
       };
     }
   }
-
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  @Post('test-query/:sessionId')
-  async testQuery(@Param('sessionId') sessionId: string) {
-    const result = await this.verificationService.getSessionById(sessionId);
-    return { success: true, data: result };
-  }
-
-  @Public()
-  @HttpCode(HttpStatus.OK)
-  @Post('test-update-session')
-  async updateSession(@Body() body: { sessionId: string }) {
-    const result = await this.verificationService.updateSession(
-      body.sessionId,
-      {
-        status: SessionStatus.COMPLETED,
-      },
-    );
-    return { success: true, data: result };
-  }
 }

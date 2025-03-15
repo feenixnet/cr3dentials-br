@@ -187,12 +187,9 @@ export class VerificationService {
     userId: string,
     stepId: string,
   ): Promise<VerificationStep> {
-    const step = await this.verificationStepProxy.findUnique(
-      {
-        where: { id: stepId },
-      },
-      10 * 1000,
-    );
+    const step = await this.verificationStepProxy.findUnique({
+      where: { id: stepId },
+    });
 
     if (!step) {
       throw new NotFoundException(`Verification step not found: ${stepId}`);
@@ -213,36 +210,33 @@ export class VerificationService {
     requesterId: string,
     status?: SessionStatus,
   ): Promise<VerificationSession[]> {
-    const sessions = await this.verificationSessionProxy.findMany(
-      {
-        where: {
-          requesterId,
-          ...(status && { status }),
-        },
-        include: {
-          requester: {
-            select: {
-              id: true,
-              walletAddress: true,
-              email: true,
-            },
-          },
-          verifier: {
-            select: {
-              id: true,
-              walletAddress: true,
-              email: true,
-              businessName: true,
-            },
-          },
-          verificationLink: true,
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
+    const sessions = await this.verificationSessionProxy.findMany({
+      where: {
+        requesterId,
+        ...(status && { status }),
       },
-      10 * 1000,
-    );
+      include: {
+        requester: {
+          select: {
+            id: true,
+            walletAddress: true,
+            email: true,
+          },
+        },
+        verifier: {
+          select: {
+            id: true,
+            walletAddress: true,
+            email: true,
+            businessName: true,
+          },
+        },
+        verificationLink: true,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
 
     return sessions;
   }
